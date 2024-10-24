@@ -1,0 +1,5 @@
+*.pptx
+.tmp.driveupload/
+.ipynb_checkpoints/
+__pycache__
+
