@@ -1,3 +1,11 @@
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import InstalledAppFlow
+from google.auth.transport.requests import Request
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaIoBaseDownload
+import os
+import io
+from PIL import Image
 import numpy as np
 import cv2
 from scipy.ndimage import rotate
@@ -7,6 +15,9 @@ import re
 from collections import Counter
 import json
 from datetime import datetime
+
+# Define the scopes your app will request (e.g., read-only access to Google Drive)
+SCOPES = ['https://www.googleapis.com/auth/drive.readonly']
 
 class BibNumberDetector:
     def __init__(self):
@@ -18,13 +29,9 @@ class BibNumberDetector:
             det_db_box_thresh=0.3
         )
         self.number_frequencies = Counter()
-        self.results_dir = Path('./results')
-        self.results_dir.mkdir(exist_ok=True)
 
     def validate_bib_number(self, text, confidence):
-        """
-        Enhanced validation for bib numbers with substring and frequency checks.
-        """
+        """Enhanced validation for bib numbers with substring and frequency checks."""
         text = text.strip()
         numbers = re.findall(r'\d+', text)
         
@@ -36,94 +43,142 @@ class BibNumberDetector:
                     return number
         return None
 
-    def create_metadata(self, image_path, bib_numbers):
+    def create_metadata(self, image_name, bib_numbers):
         """Create JSON metadata for each image processed."""
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         metadata = {
-            "pictureID": image_path.stem,
+            "pictureID": image_name,
             "bib-numbers": bib_numbers,
             "timestamp": timestamp,
-            "original-picture-location": str(image_path.resolve())
+            "original-picture-location": image_name  # Placeholder for original location
         }
         return metadata
 
     def save_metadata(self, metadata):
         """Save metadata in JSON format in the results folder."""
-        metadata_path = self.results_dir / f"{metadata['pictureID']}_metadata.json"
+        results_dir = Path('./results')
+        results_dir.mkdir(exist_ok=True)
+        metadata_path = results_dir / f"{metadata['pictureID']}_metadata.json"
         with open(metadata_path, 'w') as f:
             json.dump(metadata, f, indent=4)
 
-    def process_image(self, image_path):
+    def process_image(self, image):
         """Process a single image and return detected bib numbers."""
-        try:
-            img = cv2.imread(str(image_path))
-            if img is None:
-                print(f"Error loading image: {image_path}")
-                return []
+        img_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        rotations = [0, 90, 180, 270]
+        detections = []
 
-            img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-            rotations = [0, 90, 180, 270]
-            detections = []
+        for angle in rotations:
+            rotated_img = rotate(img_rgb, -angle, reshape=True) if angle != 0 else img_rgb
+            result = self.ocr.ocr(rotated_img)
 
-            # Rotate only if necessary (stop at first successful detection)
-            for angle in rotations:
-                rotated_img = rotate(img_rgb, -angle, reshape=True) if angle != 0 else img_rgb
-                result = self.ocr.ocr(rotated_img)
+            if result and len(result) > 0 and result[0] is not None:
+                for line in result[0]:
+                    if isinstance(line, list) and len(line) >= 2:
+                        text = line[1][0]
+                        confidence = line[1][1]
 
-                if result and len(result) > 0 and result[0] is not None:
-                    for line in result[0]:
-                        if isinstance(line, list) and len(line) >= 2:
-                            text = line[1][0]
-                            confidence = line[1][1]
+                        bib_number = self.validate_bib_number(text, confidence)
+                        if bib_number:
+                            detections.append((bib_number, confidence))
+                            print(f"Found number {bib_number} with confidence {confidence:.2f}")
+            
+            if detections:
+                break
 
-                            bib_number = self.validate_bib_number(text, confidence)
-                            if bib_number:
-                                detections.append((bib_number, confidence))
-                                print(f"Found number {bib_number} with confidence {confidence:.2f}")
-                
-                if detections:
-                    break
+        unique_detections = {num: conf for num, conf in detections}
+        valid_numbers = set()
+        for number, conf in unique_detections.items():
+            if not any(number in other or other in number for other in valid_numbers):
+                valid_numbers.add(number)
+                self.number_frequencies[number] += 1
 
-            unique_detections = {num: conf for num, conf in detections}
-            valid_numbers = set()
-            for number, conf in unique_detections.items():
-                if not any(number in other or other in number for other in valid_numbers):
-                    valid_numbers.add(number)
-                    self.number_frequencies[number] += 1
+        if valid_numbers:
+            bib_numbers = list(valid_numbers)
+            metadata = self.create_metadata("Downloaded_Image", bib_numbers)  # Placeholder for image name
+            self.save_metadata(metadata)
+            print(f"Detected bib numbers: {', '.join(bib_numbers)}")
+        else:
+            print("No bib numbers detected.")
 
-            if valid_numbers:
-                bib_numbers = list(valid_numbers)
-                metadata = self.create_metadata(image_path, bib_numbers)
-                self.save_metadata(metadata)
-                print(f"Detected bib numbers for {image_path.name}: {', '.join(bib_numbers)}")
-            else:
-                print(f"No bib numbers detected for {image_path.name}")
+        return list(valid_numbers)
 
-            return list(valid_numbers)
+def get_folder_id(service, folder_name):
+    """Get the ID of the specified folder in Google Drive."""
+    query = f"name='{folder_name}' and mimeType='application/vnd.google-apps.folder'"
+    results = service.files().list(q=query, fields="files(id, name)").execute()
+    items = results.get('files', [])
 
-        except Exception as e:
-            print(f"Error processing {image_path}: {str(e)}")
-            return []
+    if not items:
+        print(f'No folder found with the name: {folder_name}')
+        return None
+    else:
+        folder_id = items[0]['id']
+        print(f'Folder ID for "{folder_name}": {folder_id}')
+        return folder_id
 
-    def process_directory(self, directory_path):
-        """Process all images in a directory and save results."""
-        directory = Path(directory_path)
-        if not directory.exists():
-            print(f"Error: Directory {directory_path} not found")
-            return
+def list_files_in_folder(service, folder_id):
+    """List files in the specified folder in Google Drive."""
+    query = f"'{folder_id}' in parents"
+    results = service.files().list(q=query, fields="files(id, name)").execute()
+    items = results.get('files', [])
 
-        valid_extensions = {'.jpg', '.jpeg', '.png', '.bmp'}
+    return items  # Return the list of items
+
+def download_and_process_images(service, items):
+    """Download images from Google Drive and process them."""
+    detector = BibNumberDetector()
+
+    for item in items:
+        print(f"Downloading {item['name']} ({item['id']})")
+        request = service.files().get_media(fileId=item['id'])
+        fh = io.BytesIO()
+        downloader = MediaIoBaseDownload(fh, request)
+
+        done = False
+        while done is False:
+            status, done = downloader.next_chunk()
+            print(f'Download {int(status.progress() * 100)}%.')
         
-        print("Analyzing all images...")
-        for image_path in directory.iterdir():
-            if image_path.suffix.lower() in valid_extensions:
-                self.process_image(image_path)
-        
-        print("\nProcessing completed. JSON metadata saved in 'results' folder.")
+        # Seek to the beginning of the BytesIO buffer
+        fh.seek(0)
+
+        # Open the image using PIL
+        image = Image.open(fh)
+        img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)  # Convert to OpenCV format
+
+        # Process the image to find bib numbers
+        detector.process_image(img_cv)
 
 def main():
-    detector = BibNumberDetector()
-    detector.process_directory('./PhotoTest')
+    creds = None
+    # Check if token.json file exists, which stores user's access and refresh tokens
+    if os.path.exists('token.json'):
+        creds = Credentials.from_authorized_user_file('token.json', SCOPES)
 
-if __name__ == "__main__":
+    # If no valid credentials are available, request a login
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        else:
+            flow = InstalledAppFlow.from_client_secrets_file(
+                'client_secret_928062591798-01q19dcts6u83h79nl1c9i018pte7olc.apps.googleusercontent.com.json', SCOPES)
+            creds = flow.run_local_server(port=8080)
+
+        # Save the credentials for the next run
+        with open('token.json', 'w') as token:
+            token.write(creds.to_json())
+
+    # Create the Google Drive API service
+    service = build('drive', 'v3', credentials=creds)
+
+    # Get the folder ID for "Test Folder"
+    folder_id = get_folder_id(service, 'Test Folder')
+
+    # If the folder ID is found, list the files in it
+    if folder_id:
+        items = list_files_in_folder(service, folder_id)
+        download_and_process_images(service, items)
+
+if __name__ == '__main__':
     main()
