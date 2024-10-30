@@ -13,8 +13,7 @@ from paddleocr import PaddleOCR
 from pathlib import Path
 import re
 from collections import Counter
-import json
-from datetime import datetime
+from athlete_handler import AthleteHandler
 
 # Define the scopes your app will request (e.g., read-only access to Google Drive)
 SCOPES = ['https://www.googleapis.com/auth/drive.readonly']
@@ -29,6 +28,7 @@ class BibNumberDetector:
             det_db_box_thresh=0.3
         )
         self.number_frequencies = Counter()
+        self.athlete_handler = AthleteHandler()
 
     def validate_bib_number(self, text, confidence):
         """Enhanced validation for bib numbers with substring and frequency checks."""
@@ -43,26 +43,7 @@ class BibNumberDetector:
                     return number
         return None
 
-    def create_metadata(self, image_name, bib_numbers):
-        """Create JSON metadata for each image processed."""
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        metadata = {
-            "pictureID": image_name,
-            "bib-numbers": bib_numbers,
-            "timestamp": timestamp,
-            "original-picture-location": image_name  # Placeholder for original location
-        }
-        return metadata
-
-    def save_metadata(self, metadata):
-        """Save metadata in JSON format in the results folder."""
-        results_dir = Path('./results')
-        results_dir.mkdir(exist_ok=True)
-        metadata_path = results_dir / f"{metadata['pictureID']}_metadata.json"
-        with open(metadata_path, 'w') as f:
-            json.dump(metadata, f, indent=4)
-
-    def process_image(self, image):
+    def process_image(self, image, image_name):
         """Process a single image and return detected bib numbers."""
         img_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
         rotations = [0, 90, 180, 270]
@@ -81,7 +62,7 @@ class BibNumberDetector:
                         bib_number = self.validate_bib_number(text, confidence)
                         if bib_number:
                             detections.append((bib_number, confidence))
-                            print(f"Found number {bib_number} with confidence {confidence:.2f}")
+                            self.athlete_handler.print_athlete_detection(bib_number, confidence)
             
             if detections:
                 break
@@ -95,11 +76,13 @@ class BibNumberDetector:
 
         if valid_numbers:
             bib_numbers = list(valid_numbers)
-            metadata = self.create_metadata("Downloaded_Image", bib_numbers)  # Placeholder for image name
-            self.save_metadata(metadata)
-            print(f"Detected bib numbers: {', '.join(bib_numbers)}")
+            metadata = self.athlete_handler.create_metadata(image_name, bib_numbers)
+            self.athlete_handler.save_metadata(metadata, image_name)
+            print(f"Detected bib numbers in {image_name}: {', '.join(bib_numbers)}")
         else:
-            print("No bib numbers detected.")
+            metadata = self.athlete_handler.create_metadata(image_name, [])
+            self.athlete_handler.save_metadata(metadata, image_name)
+            print(f"No bib numbers detected in {image_name}")
 
         return list(valid_numbers)
 
@@ -119,11 +102,22 @@ def get_folder_id(service, folder_name):
 
 def list_files_in_folder(service, folder_id):
     """List files in the specified folder in Google Drive."""
-    query = f"'{folder_id}' in parents"
-    results = service.files().list(q=query, fields="files(id, name)").execute()
+    query = f"'{folder_id}' in parents and (mimeType contains 'image/')"
+    results = service.files().list(
+        q=query,
+        pageSize=100,
+        fields="files(id, name)"
+    ).execute()
     items = results.get('files', [])
-
-    return items  # Return the list of items
+    
+    if not items:
+        print('No image files found in the folder.')
+    else:
+        print(f'Found {len(items)} image files:')
+        for item in items:
+            print(f'Name: {item["name"]}, ID: {item["id"]}')
+            
+    return items
 
 def download_and_process_images(service, items):
     """Download images from Google Drive and process them."""
@@ -148,7 +142,7 @@ def download_and_process_images(service, items):
         img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)  # Convert to OpenCV format
 
         # Process the image to find bib numbers
-        detector.process_image(img_cv)
+        detector.process_image(img_cv, item['name'])
 
 def main():
     creds = None

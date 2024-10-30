@@ -2,7 +2,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
 from googleapiclient.discovery import build
-from googleapiclient.http import MediaIoBaseDownload
+from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 import os
 import io
 from PIL import Image
@@ -16,11 +16,11 @@ from collections import Counter
 import json
 from datetime import datetime
 
-# Define the scopes your app will request (e.g., read-only access to Google Drive)
-SCOPES = ['https://www.googleapis.com/auth/drive.readonly']
+# Google Drive API setup
+SCOPES = ['https://www.googleapis.com/auth/drive']
 
 class BibNumberDetector:
-    def __init__(self):
+    def __init__(self, service=None, results_folder_id=None):
         self.ocr = PaddleOCR(
             use_angle_cls=True,
             lang='en',
@@ -29,7 +29,8 @@ class BibNumberDetector:
             det_db_box_thresh=0.3
         )
         self.number_frequencies = Counter()
-        # Create results2 directory
+        self.service = service
+        self.results_folder_id = results_folder_id
         self.results_dir = Path('./results2')
         self.results_dir.mkdir(exist_ok=True)
 
@@ -46,27 +47,51 @@ class BibNumberDetector:
                     return number
         return None
 
-    def create_metadata(self, image_name, bib_numbers):
-        """Create JSON metadata for each image processed."""
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        # Remove file extension for the pictureID
-        base_name = Path(image_name).stem
-        metadata = {
-            "pictureID": base_name,
-            "bib-numbers": bib_numbers,
-            "timestamp": timestamp,
-            "original-picture-location": image_name
-        }
-        return metadata
-
-    def save_metadata(self, metadata, image_name):
+    def save_locally(self, metadata, image_name):
         """Save metadata in JSON format in the results2 folder."""
-        # Remove file extension and use as base for JSON filename
         base_name = Path(image_name).stem
         metadata_path = self.results_dir / f"{base_name}_results.json"
         with open(metadata_path, 'w') as f:
             json.dump(metadata, f, indent=4)
-        print(f"Saved results to {metadata_path}")
+        print(f"Saved results locally to {metadata_path}")
+
+    def save_to_drive(self, metadata, image_name):
+        """Save metadata to Google Drive results_json folder."""
+        if not self.service or not self.results_folder_id:
+            return
+            
+        try:
+            json_data = json.dumps(metadata, indent=4).encode('utf-8')
+            
+            query = f"name='{Path(image_name).stem}_results.json' and '{self.results_folder_id}' in parents"
+            existing_files = self.service.files().list(q=query, fields="files(id)").execute()
+            
+            media = MediaIoBaseUpload(
+                io.BytesIO(json_data),
+                mimetype='application/json',
+                resumable=True
+            )
+            
+            if existing_files.get('files'):
+                file_id = existing_files['files'][0]['id']
+                self.service.files().update(
+                    fileId=file_id,
+                    media_body=media
+                ).execute()
+                print(f"Updated results in Drive for {image_name}")
+            else:
+                file_metadata = {
+                    'name': f"{Path(image_name).stem}_results.json",
+                    'parents': [self.results_folder_id]
+                }
+                self.service.files().create(
+                    body=file_metadata,
+                    media_body=media,
+                    fields='id'
+                ).execute()
+                print(f"Created new results in Drive for {image_name}")
+        except Exception as e:
+            print(f"Error saving to Drive: {str(e)}")
 
     def process_image(self, image, image_name):
         """Process a single image and return detected bib numbers."""
@@ -99,15 +124,28 @@ class BibNumberDetector:
                 valid_numbers.add(number)
                 self.number_frequencies[number] += 1
 
+        # Create metadata exactly like original code
+        metadata = {
+            "image_name": image_name,
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "detections": [
+                {
+                    "bib": num,
+                    "confidence": conf
+                }
+                for num, conf in unique_detections.items()
+                if num in valid_numbers
+            ]
+        }
+
+        # Save results
+        self.save_locally(metadata, image_name)
+        if self.service and self.results_folder_id:
+            self.save_to_drive(metadata, image_name)
+
         if valid_numbers:
-            bib_numbers = list(valid_numbers)
-            metadata = self.create_metadata(image_name, bib_numbers)
-            self.save_metadata(metadata, image_name)
-            print(f"Detected bib numbers in {image_name}: {', '.join(bib_numbers)}")
+            print(f"Detected bib numbers in {image_name}: {', '.join(valid_numbers)}")
         else:
-            # Save empty results for images with no detections
-            metadata = self.create_metadata(image_name, [])
-            self.save_metadata(metadata, image_name)
             print(f"No bib numbers detected in {image_name}")
 
         return list(valid_numbers)
@@ -125,6 +163,17 @@ def get_folder_id(service, folder_name):
         folder_id = items[0]['id']
         print(f'Folder ID for "{folder_name}": {folder_id}')
         return folder_id
+
+def get_results_folder_id(service, parent_folder_id):
+    """Get the ID of the results_json folder."""
+    query = f"name='results_json' and '{parent_folder_id}' in parents"
+    results = service.files().list(q=query, fields="files(id, name)").execute()
+    items = results.get('files', [])
+    
+    if items:
+        print(f"Found results_json folder: {items[0]['id']}")
+        return items[0]['id']
+    return None
 
 def list_files_in_folder(service, folder_id):
     """List files in the specified folder in Google Drive."""
@@ -145,60 +194,70 @@ def list_files_in_folder(service, folder_id):
             
     return items
 
-def download_and_process_images(service, items):
+def download_and_process_images(service, items, results_folder_id):
     """Download images from Google Drive and process them."""
-    detector = BibNumberDetector()
+    detector = BibNumberDetector(service, results_folder_id)
 
     for item in items:
-        print(f"Downloading {item['name']} ({item['id']})")
-        request = service.files().get_media(fileId=item['id'])
-        fh = io.BytesIO()
-        downloader = MediaIoBaseDownload(fh, request)
+        try:
+            print(f"Downloading {item['name']} ({item['id']})")
+            request = service.files().get_media(fileId=item['id'])
+            fh = io.BytesIO()
+            downloader = MediaIoBaseDownload(fh, request)
 
-        done = False
-        while done is False:
-            status, done = downloader.next_chunk()
-            print(f'Download {int(status.progress() * 100)}%.')
-        
-        # Seek to the beginning of the BytesIO buffer
-        fh.seek(0)
-
-        # Open the image using PIL
-        image = Image.open(fh)
-        img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)  # Convert to OpenCV format
-
-        # Process the image to find bib numbers
-        detector.process_image(img_cv, item['name'])
+            done = False
+            while done is False:
+                status, done = downloader.next_chunk()
+                print(f'Download {int(status.progress() * 100)}%.')
+            
+            fh.seek(0)
+            image = Image.open(fh).convert('RGB')
+            img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+            detector.process_image(img_cv, item['name'])
+            
+        except Exception as e:
+            print(f"Error processing {item['name']}: {str(e)}")
+            continue
 
 def main():
-    creds = None
-    # Check if token.json file exists, which stores user's access and refresh tokens
-    if os.path.exists('token.json'):
-        creds = Credentials.from_authorized_user_file('token.json', SCOPES)
+    try:
+        creds = None
+        # Delete existing token to force new permissions
+        if os.path.exists('token.json'):
+            os.remove('token.json')
+            
+        if os.path.exists('token.json'):
+            creds = Credentials.from_authorized_user_file('token.json', SCOPES)
 
-    # If no valid credentials are available, request a login
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
-            flow = InstalledAppFlow.from_client_secrets_file(
-                'client_secret_928062591798-01q19dcts6u83h79nl1c9i018pte7olc.apps.googleusercontent.com.json', SCOPES)
-            creds = flow.run_local_server(port=8080)
+        if not creds or not creds.valid:
+            if creds and creds.expired and creds.refresh_token:
+                creds.refresh(Request())
+            else:
+                flow = InstalledAppFlow.from_client_secrets_file(
+                    'client_secret_928062591798-01q19dcts6u83h79nl1c9i018pte7olc.apps.googleusercontent.com.json',
+                    SCOPES)
+                creds = flow.run_local_server(port=8080)
 
-        # Save the credentials for the next run
-        with open('token.json', 'w') as token:
-            token.write(creds.to_json())
+            with open('token.json', 'w') as token:
+                token.write(creds.to_json())
 
-    # Create the Google Drive API service
-    service = build('drive', 'v3', credentials=creds)
+        service = build('drive', 'v3', credentials=creds)
+        
+        folder_id = get_folder_id(service, 'Test Folder')
+        if folder_id:
+            results_folder_id = get_results_folder_id(service, folder_id)
+            if not results_folder_id:
+                print("Error: results_json folder not found")
+                return
+                
+            items = list_files_in_folder(service, folder_id)
+            if items:
+                download_and_process_images(service, items, results_folder_id)
+            else:
+                print('No files found in the folder.')
 
-    # Get the folder ID for "Test Folder"
-    folder_id = get_folder_id(service, 'Test Folder')
-
-    # If the folder ID is found, list the files in it
-    if folder_id:
-        items = list_files_in_folder(service, folder_id)
-        download_and_process_images(service, items)
+    except Exception as e:
+        print(f"Error in main: {str(e)}")
 
 if __name__ == '__main__':
     main()

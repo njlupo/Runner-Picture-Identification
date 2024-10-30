@@ -1,0 +1,17 @@
+DivID,DivNum,Meters,Distance,Division,Gender,ANetTeamId,TeamCode,TeamName,ANetAthleteId,LastName,FirstName,Grade,Birthdate,Reg Number,Comp Number,Seed,AcceptanceStatus,HostComment,Comment,Source,Team City,Team State,Date Added,Date Registration Updated,Registered by Name,Registered by Email
+D1,1,100,100m,Varsity,M,T1001,THS,Thunder High School,A10001,Smith,John,12,2006-05-15,REG1001,101,10.85,Accepted,,,,Thunder Bay,ON,2024-09-01,2024-09-15,Coach Smith,coach.smith@ths.edu
+D1,1,200,200m,Varsity,M,T1001,THS,Thunder High School,A10001,Smith,John,12,2006-05-15,REG1001,101,22.45,Accepted,,,,Thunder Bay,ON,2024-09-01,2024-09-15,Coach Smith,coach.smith@ths.edu
+D2,2,400,400m,Varsity,F,T1002,LHS,Lightning High School,A10002,Johnson,Emma,11,2007-03-20,REG1002,102,58.32,Accepted,,,,Storm City,ON,2024-09-02,2024-09-15,Coach Wilson,coach.wilson@lhs.edu
+D2,2,800,800m,Varsity,F,T1002,LHS,Lightning High School,A10002,Johnson,Emma,11,2007-03-20,REG1002,102,2:15.45,Accepted,,,,Storm City,ON,2024-09-02,2024-09-15,Coach Wilson,coach.wilson@lhs.edu
+D1,1,100,100m,Varsity,M,T1003,RHS,Rapids High School,A10003,Davis,Michael,12,2006-08-10,REG1003,103,10.92,Accepted,,,,River Valley,ON,2024-09-01,2024-09-15,Coach Brown,coach.brown@rhs.edu
+D1,1,200,200m,Varsity,M,T1003,RHS,Rapids High School,A10003,Davis,Michael,12,2006-08-10,REG1003,103,22.15,Accepted,,,,River Valley,ON,2024-09-01,2024-09-15,Coach Brown,coach.brown@rhs.edu
+D3,3,1500,1500m,Varsity,F,T1004,PHS,Phoenix High School,A10004,Lee,Sarah,11,2007-06-25,REG1004,104,4:45.23,Accepted,,,,Sun City,ON,2024-09-03,2024-09-15,Coach Taylor,coach.taylor@phs.edu
+D3,3,3000,3000m,Varsity,F,T1004,PHS,Phoenix High School,A10004,Lee,Sarah,11,2007-06-25,REG1004,104,10:15.78,Accepted,,,,Sun City,ON,2024-09-03,2024-09-15,Coach Taylor,coach.taylor@phs.edu
+D1,1,100,100m,JV,M,T1001,THS,Thunder High School,A10005,Wilson,James,10,2008-04-12,REG1005,105,11.25,Accepted,,,,Thunder Bay,ON,2024-09-01,2024-09-15,Coach Smith,coach.smith@ths.edu
+D1,1,200,200m,JV,M,T1001,THS,Thunder High School,A10005,Wilson,James,10,2008-04-12,REG1005,105,23.45,Accepted,,,,Thunder Bay,ON,2024-09-01,2024-09-15,Coach Smith,coach.smith@ths.edu
+D2,2,400,400m,JV,F,T1002,LHS,Lightning High School,A10006,Brown,Emily,9,2009-07-30,REG1006,106,62.45,Accepted,,,,Storm City,ON,2024-09-02,2024-09-15,Coach Wilson,coach.wilson@lhs.edu
+D2,2,800,800m,JV,F,T1002,LHS,Lightning High School,A10006,Brown,Emily,9,2009-07-30,REG1006,106,2:25.67,Accepted,,,,Storm City,ON,2024-09-02,2024-09-15,Coach Wilson,coach.wilson@lhs.edu
+D4,4,110,110mH,Varsity,M,T1003,RHS,Rapids High School,A10007,Martinez,Carlos,12,2006-09-15,REG1007,107,14.85,Accepted,,,,River Valley,ON,2024-09-01,2024-09-15,Coach Brown,coach.brown@rhs.edu
+D4,4,400,400mH,Varsity,M,T1003,RHS,Rapids High School,A10007,Martinez,Carlos,12,2006-09-15,REG1007,107,55.42,Accepted,,,,River Valley,ON,2024-09-01,2024-09-15,Coach Brown,coach.brown@rhs.edu
+D1,1,100,100m,Varsity,F,T1004,PHS,Phoenix High School,A10008,Thompson,Isabella,11,2007-11-08,REG1008,108,12.34,Accepted,,,,Sun City,ON,2024-09-03,2024-09-15,Coach Taylor,coach.taylor@phs.edu
+D1,1,200,200m,Varsity,F,T1004,PHS,Phoenix High School,A10008,Thompson,Isabella,11,2007-11-08,REG1008,108,25.67,Accepted,,,,Sun City,ON,2024-09-03,2024-09-15,Coach Taylor,coach.taylor@phs.edu
