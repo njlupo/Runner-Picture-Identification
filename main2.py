@@ -1,8 +1,3 @@
-from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
-from google.auth.transport.requests import Request
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 import os
 import io
 from PIL import Image
@@ -16,20 +11,30 @@ from collections import Counter
 import json
 from datetime import datetime
 from dotenv import load_dotenv
+import firebase_admin
+from firebase_admin import credentials, storage
 
 # Load Firebase configuration from .env file
 load_dotenv()
 
-firebase_api_key = os.getenv('FIREBASE_API_KEY')
-firebase_auth_domain = os.getenv('FIREBASE_AUTH_DOMAIN')
+# Get Firebase configurations from environment variables
 firebase_project_id = os.getenv('FIREBASE_PROJECT_ID')
-# Access other Firebase configuration variables as needed
+firebase_storage_bucket = os.getenv('FIREBASE_STORAGE_BUCKET')
 
-# Google Drive API setup
-SCOPES = ['https://www.googleapis.com/auth/drive']
+# Update the path to your service account key
+cred = credentials.Certificate("bib-identification-firebase-adminsdk-uphui-70219c093a.json")  # Adjust the path as needed
+
+# Initialize the Firebase Admin SDK
+firebase_admin.initialize_app(cred, {
+    'projectId': firebase_project_id,
+    'storageBucket': firebase_storage_bucket
+})
+
+# Access the storage bucket
+bucket = storage.bucket()
 
 class BibNumberDetector:
-    def __init__(self, service=None, results_folder_id=None):
+    def __init__(self):
         self.ocr = PaddleOCR(
             use_angle_cls=True,
             lang='en',
@@ -38,8 +43,6 @@ class BibNumberDetector:
             det_db_box_thresh=0.3
         )
         self.number_frequencies = Counter()
-        self.service = service
-        self.results_folder_id = results_folder_id
         self.results_dir = Path('./results2')
         self.results_dir.mkdir(exist_ok=True)
 
@@ -64,44 +67,6 @@ class BibNumberDetector:
             json.dump(metadata, f, indent=4)
         print(f"Saved results locally to {metadata_path}")
 
-    def save_to_drive(self, metadata, image_name):
-        """Save metadata to Google Drive results_json folder."""
-        if not self.service or not self.results_folder_id:
-            return
-            
-        try:
-            json_data = json.dumps(metadata, indent=4).encode('utf-8')
-            
-            query = f"name='{Path(image_name).stem}_results.json' and '{self.results_folder_id}' in parents"
-            existing_files = self.service.files().list(q=query, fields="files(id)").execute()
-            
-            media = MediaIoBaseUpload(
-                io.BytesIO(json_data),
-                mimetype='application/json',
-                resumable=True
-            )
-            
-            if existing_files.get('files'):
-                file_id = existing_files['files'][0]['id']
-                self.service.files().update(
-                    fileId=file_id,
-                    media_body=media
-                ).execute()
-                print(f"Updated results in Drive for {image_name}")
-            else:
-                file_metadata = {
-                    'name': f"{Path(image_name).stem}_results.json",
-                    'parents': [self.results_folder_id]
-                }
-                self.service.files().create(
-                    body=file_metadata,
-                    media_body=media,
-                    fields='id'
-                ).execute()
-                print(f"Created new results in Drive for {image_name}")
-        except Exception as e:
-            print(f"Error saving to Drive: {str(e)}")
-
     def process_image(self, image, image_name):
         """Process a single image and return detected bib numbers."""
         img_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
@@ -122,9 +87,6 @@ class BibNumberDetector:
                         if bib_number:
                             detections.append((bib_number, confidence))
                             print(f"Found number {bib_number} with confidence {confidence:.2f}")
-            
-            if detections:
-                break
 
         unique_detections = {num: conf for num, conf in detections}
         valid_numbers = set()
@@ -133,7 +95,7 @@ class BibNumberDetector:
                 valid_numbers.add(number)
                 self.number_frequencies[number] += 1
 
-        # Create metadata exactly like original code
+        # Create metadata
         metadata = {
             "image_name": image_name,
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -149,8 +111,6 @@ class BibNumberDetector:
 
         # Save results
         self.save_locally(metadata, image_name)
-        if self.service and self.results_folder_id:
-            self.save_to_drive(metadata, image_name)
 
         if valid_numbers:
             print(f"Detected bib numbers in {image_name}: {', '.join(valid_numbers)}")
@@ -159,110 +119,56 @@ class BibNumberDetector:
 
         return list(valid_numbers)
 
-def get_folder_id(service, folder_name):
-    """Get the ID of the specified folder in Google Drive."""
-    query = f"name='{folder_name}' and mimeType='application/vnd.google-apps.folder'"
-    results = service.files().list(q=query, fields="files(id, name)").execute()
-    items = results.get('files', [])
+def list_images_in_firebase_folder(folder_name):
+    """List all image files in the specified folder in Firebase Storage."""
+    try:
+        # Use a new iterator each time you list blobs
+        blobs = bucket.list_blobs(prefix=folder_name + '/')
+        image_files = [blob.name for blob in blobs if blob.name.endswith(('.jpg', '.png'))]
 
-    if not items:
-        print(f'No folder found with the name: {folder_name}')
-        return None
-    else:
-        folder_id = items[0]['id']
-        print(f'Folder ID for "{folder_name}": {folder_id}')
-        return folder_id
+        if not image_files:
+            print('No image files found in the folder.')
+        else:
+            print(f'Found {len(image_files)} image files in "{folder_name}":')
+            for image_file in image_files:
+                print(f'Image: {image_file}')
 
-def get_results_folder_id(service, parent_folder_id):
-    """Get the ID of the results_json folder."""
-    query = f"name='results_json' and '{parent_folder_id}' in parents"
-    results = service.files().list(q=query, fields="files(id, name)").execute()
-    items = results.get('files', [])
-    
-    if items:
-        print(f"Found results_json folder: {items[0]['id']}")
-        return items[0]['id']
-    return None
+        return image_files
+    except Exception as e:
+        print(f"Error listing images in folder '{folder_name}': {str(e)}")
+        return []
 
-def list_files_in_folder(service, folder_id):
-    """List files in the specified folder in Google Drive."""
-    query = f"'{folder_id}' in parents and (mimeType contains 'image/')"
-    results = service.files().list(
-        q=query,
-        pageSize=100,
-        fields="files(id, name)"
-    ).execute()
-    items = results.get('files', [])
-    
-    if not items:
-        print('No image files found in the folder.')
-    else:
-        print(f'Found {len(items)} image files:')
-        for item in items:
-            print(f'Name: {item["name"]}, ID: {item["id"]}')
-            
-    return items
-
-def download_and_process_images(service, items, results_folder_id):
-    """Download images from Google Drive and process them."""
-    detector = BibNumberDetector(service, results_folder_id)
-
-    for item in items:
-        try:
-            print(f"Downloading {item['name']} ({item['id']})")
-            request = service.files().get_media(fileId=item['id'])
-            fh = io.BytesIO()
-            downloader = MediaIoBaseDownload(fh, request)
-
-            done = False
-            while done is False:
-                status, done = downloader.next_chunk()
-                print(f'Download {int(status.progress() * 100)}%.')
-            
-            fh.seek(0)
-            image = Image.open(fh).convert('RGB')
-            img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
-            detector.process_image(img_cv, item['name'])
-            
-        except Exception as e:
-            print(f"Error processing {item['name']}: {str(e)}")
-            continue
+def download_image_from_firebase(blob_name):
+    """Download an image from Firebase Storage."""
+    try:
+        blob = bucket.blob(blob_name)
+        image_data = blob.download_as_bytes()
+        return Image.open(io.BytesIO(image_data)).convert('RGB')
+    except Exception as e:
+        print(f"Error downloading image '{blob_name}': {str(e)}")
+        raise  # Re-raise exception to be caught in the main loop
 
 def main():
-    try:
-        creds = None
-        if os.path.exists('token.json'):
-            creds = Credentials.from_authorized_user_file('token.json', SCOPES)
+    folder_name = 'testimages'  # The name of the folder in Firebase Storage
+    print(f"Connecting to Firebase Storage bucket: {bucket.name}")
+    
+    image_files = list_images_in_firebase_folder(folder_name)
 
-        if not creds or not creds.valid:
-            if creds and creds.expired and creds.refresh_token:
-                creds.refresh(Request())
-            else:
-                flow = InstalledAppFlow.from_client_secrets_file(
-                    'client_secret_928062591798-01q19dcts6u83h79nl1c9i018pte7olc.apps.googleusercontent.com.json',
-                    SCOPES)
-                creds = flow.run_local_server(port=8080)
+    if not image_files:
+        print("No images to process.")
+        return
 
-            with open('token.json', 'w') as token:
-                token.write(creds.to_json())
+    detector = BibNumberDetector()
 
-        service = build('drive', 'v3', credentials=creds)
-        
-        folder_id = get_folder_id(service, 'Test Folder')
-        if folder_id:
-            results_folder_id = get_results_folder_id(service, folder_id)
-            if not results_folder_id:
-                print("Error: results_json folder not found")
-                return
-                
-            items = list_files_in_folder(service, folder_id)
-            if items:
-                download_and_process_images(service, items, results_folder_id)
-            else:
-                print('No files found in the folder.')
-
-    except Exception as e:
-        print(f"Error in main: {str(e)}")
+    for image_file in image_files:
+        try:
+            print(f"Downloading {image_file}")
+            image = download_image_from_firebase(image_file)
+            img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+            detector.process_image(img_cv, image_file)
+        except Exception as e:
+            print(f"Error processing {image_file}: {str(e)}")
+            continue
 
 if __name__ == '__main__':
     main()
