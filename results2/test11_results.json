@@ -1,0 +1,18 @@
+{
+    "image_name": "testimages/test11.jpg",
+    "timestamp": "2024-10-31T13:54:36.487469",
+    "detections": [
+        {
+            "bib": "2057",
+            "confidence": 0.9344651699066162
+        },
+        {
+            "bib": "2366",
+            "confidence": 0.9963802695274353
+        },
+        {
+            "bib": "2302",
+            "confidence": 0.9931982159614563
+        }
+    ]
+}
