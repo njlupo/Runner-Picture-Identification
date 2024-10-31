@@ -209,7 +209,6 @@ def process_meets(csv_files):
 def main():
     # List of CSV files to process
     csv_files = ["mock-meet-entries.csv"]  # Add more files as needed
-    
     process_meets(csv_files)
 
 if __name__ == "__main__":
