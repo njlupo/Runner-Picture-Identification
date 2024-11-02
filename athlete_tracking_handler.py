@@ -53,12 +53,14 @@ class AthleteTrackingHandler:
                 # Check if this bib number appears in the detections
                 for detection in detections:
                     if str(detection.get('bib_number', '')) == str(bib_number):
+                        photo_ref = self.db.collection('picture_metadata').document(doc.id)
                         photos.append({
                             'photo_id': doc.id,
+                            'photo_ref': photo_ref,
                             'storage_path': picture_data.get('storage_path', ''),
                             'confidence': detection.get('confidence', 0),
                             'detected_at': detection.get('detected_at', ''),
-                            'meet_photo': True  # Flag to indicate this is from the photo collection
+                            'meet_photo': True
                         })
             
             return photos
@@ -70,6 +72,10 @@ class AthleteTrackingHandler:
         """Format athlete data for new entry."""
         bib_number = entry_data['athlete']['competition_number']
         photos = self.find_photos_by_bib(bib_number)
+        meet_date = entry_data.get('meet_date', datetime.now().isoformat())
+        
+        # Create reference to the meet document
+        meet_ref = self.db.collection('meet_data_collection').document(meet_id)
         
         return {
             'athlete_key': self.generate_athlete_key(entry_data),
@@ -87,38 +93,54 @@ class AthleteTrackingHandler:
                 'team_state': entry_data['team']['state']
             },
             'competition_history': {
-                'bib_numbers': [bib_number],
-                'meets': [meet_id],
+                'entries': [{
+                    'bib_number': bib_number,
+                    'date': meet_date,
+                    'meet_ref': meet_ref
+                }],
                 'photos': photos
             },
             'system_info': {
                 'created_at': datetime.now().isoformat(),
-                'last_updated': datetime.now().isoformat()
+                'last_updated': datetime.now().isoformat(),
+                'last_processed_meet': meet_id
             }
         }
 
     def update_athlete_record(self, doc_ref, entry_data, meet_id):
-        """Update existing athlete record with new meet, bib information, and photos."""
+        """Update existing athlete record with new meet and bib information."""
         bib_number = entry_data['athlete']['competition_number']
         new_photos = self.find_photos_by_bib(bib_number)
+        meet_ref = self.db.collection('meet_data_collection').document(meet_id)
+        meet_date = entry_data.get('meet_date', datetime.now().isoformat())
         
         @firestore.transactional
-        def update_in_transaction(transaction, doc_ref, bib_number, meet_id, new_photos):
+        def update_in_transaction(transaction, doc_ref, bib_number, meet_ref, meet_date, new_photos):
             doc = doc_ref.get(transaction=transaction)
             doc_data = doc.to_dict()
             
             # Get existing data
             competition_history = doc_data.get('competition_history', {})
-            bib_numbers = competition_history.get('bib_numbers', [])
-            meets = competition_history.get('meets', [])
+            entries = competition_history.get('entries', [])
             existing_photos = competition_history.get('photos', [])
             
-            # Add new data if not already present
-            if bib_number not in bib_numbers:
-                bib_numbers.append(bib_number)
-            if meet_id not in meets:
-                meets.append(meet_id)
-                
+            # Check if this entry combination already exists
+            entry_exists = False
+            for entry in entries:
+                if (entry.get('bib_number') == bib_number and 
+                    entry.get('date') == meet_date and 
+                    entry.get('meet_ref').path == meet_ref.path):
+                    entry_exists = True
+                    break
+            
+            # Add new entry if it doesn't exist
+            if not entry_exists:
+                entries.append({
+                    'bib_number': bib_number,
+                    'date': meet_date,
+                    'meet_ref': meet_ref
+                })
+            
             # Merge photos, avoiding duplicates
             existing_photo_ids = {photo.get('photo_id') for photo in existing_photos}
             for photo in new_photos:
@@ -128,17 +150,17 @@ class AthleteTrackingHandler:
             
             # Update the document
             transaction.update(doc_ref, {
-                'competition_history.bib_numbers': bib_numbers,
-                'competition_history.meets': meets,
+                'competition_history.entries': entries,
                 'competition_history.photos': existing_photos,
-                'system_info.last_updated': datetime.now().isoformat()
+                'system_info.last_updated': datetime.now().isoformat(),
+                'system_info.last_processed_meet': meet_id
             })
             
-            return len(bib_numbers), len(meets), len(existing_photos)
+            return len(entries), len(existing_photos)
 
         # Start a transaction
         transaction = self.db.transaction()
-        return update_in_transaction(transaction, doc_ref, bib_number, meet_id, new_photos)
+        return update_in_transaction(transaction, doc_ref, bib_number, meet_ref, meet_date, new_photos)
 
     def process_meet_entries(self, meet_id):
         """Process entries from a specific meet in meet_data_collection."""
@@ -148,6 +170,10 @@ class AthleteTrackingHandler:
             # Get meet entries
             entries_ref = self.db.collection('meet_data_collection').document(meet_id).collection('entries')
             entries = entries_ref.get()
+            
+            if not entries:
+                print(f"No entries found for meet {meet_id}")
+                return False
             
             # Track statistics
             new_athletes = 0
@@ -173,10 +199,10 @@ class AthleteTrackingHandler:
                     if existing_doc:
                         # Update existing athlete
                         doc_ref = self.db.collection('athlete_data').document(existing_doc.id)
-                        bib_count, meet_count, photo_count = self.update_athlete_record(doc_ref, entry_data, meet_id)
+                        entry_count, photo_count = self.update_athlete_record(doc_ref, entry_data, meet_id)
                         updated_athletes += 1
                         print(f"Updated athlete: {entry_data['athlete']['first_name']} {entry_data['athlete']['last_name']}")
-                        print(f"Stats - Bibs: {bib_count}, Meets: {meet_count}, Photos: {photo_count}")
+                        print(f"Stats - Entries: {entry_count}, Photos: {photo_count}")
                     else:
                         # Create new athlete
                         athlete_data = self.format_athlete_data(entry_data, meet_id)
@@ -209,6 +235,10 @@ class AthleteTrackingHandler:
             # Get all meets
             meets = self.db.collection('meet_data_collection').get()
             
+            if not meets:
+                print("No meets found in meet_data_collection")
+                return
+            
             for meet in meets:
                 meet_id = meet.id
                 print(f"\nChecking meet: {meet_id}")
@@ -225,11 +255,9 @@ class AthleteTrackingHandler:
 
 def main():
     handler = AthleteTrackingHandler()
-    
-    # Process all meets
-    print("Starting to process all meets...")
+    print("\nProcessing meets...")
     handler.process_all_untracked_meets()
-    print("Completed processing all meets")
+    print("Completed all operations")
 
 if __name__ == "__main__":
     main()

@@ -8,6 +8,9 @@ import numpy as np
 from dotenv import load_dotenv
 from pathlib import Path
 
+# Set meet_date as a global variable
+meet_date = None
+
 class MeetDataHandler:
     def __init__(self):
         # Load environment variables
@@ -30,13 +33,13 @@ class MeetDataHandler:
 
     def convert_to_native_type(self, value):
         """Convert numpy/pandas types to native Python types."""
-        if isinstance(value, (np.int_, np.intc, np.intp, np.int8, np.int16, np.int32, np.int64)):
+        if isinstance(value, (np.integer, int)):
             return int(value)
-        elif isinstance(value, (np.float_, np.float16, np.float32, np.float64)):
+        elif isinstance(value, (np.floating, float)):
             return float(value)
-        elif isinstance(value, (np.str_, np.unicode_)):
+        elif isinstance(value, str):
             return str(value)
-        elif isinstance(value, np.bool_):
+        elif isinstance(value, (np.bool_)):
             return bool(value)
         elif isinstance(value, (np.ndarray, pd.Series)):
             return value.tolist()
@@ -81,6 +84,7 @@ class MeetDataHandler:
     def format_entry_data(self, row):
         """Format a single meet entry."""
         return {
+            'meet_date': str(meet_date),  # Use global meet_date
             'athlete': {
                 'id': str(row['ANetAthleteId']),
                 'first_name': str(row['FirstName']),
@@ -128,70 +132,67 @@ class MeetDataHandler:
 
     def upload_to_firestore(self, csv_file):
         """Process CSV file and upload data to Firestore as a meet collection."""
-        try:
-            # Read CSV file
-            df = pd.read_csv(csv_file)
-            print(f"Loaded {len(df)} entries from CSV file")
-            
-            # Generate meet ID and create meet collection
-            meet_id = self.generate_meet_id(csv_file)
-            meet_ref = self.db.collection('meet_data_collection').document(meet_id)
-            
-            # Extract and upload meet metadata
-            meet_metadata = self.extract_meet_metadata(df)
-            meet_ref.set({
-                'meet_id': meet_id,
-                'source_file': Path(csv_file).name,
-                **meet_metadata
-            })
-            
-            print(f"Created meet document with ID: {meet_id}")
-            
-            # Create entries subcollection
-            entries_ref = meet_ref.collection('entries')
-            
-            # Process entries in batches
-            batch = self.db.batch()
-            batch_count = 0
-            total_entries = 0
-            
-            print("Starting data upload to Firestore...")
-            
-            # Create a unique entry ID for each row
-            for index, row in df.iterrows():
-                try:
-                    entry_id = f"{row['ANetAthleteId']}_{row['Distance']}".replace(" ", "_")
-                    entry_ref = entries_ref.document(entry_id)
-                    
-                    # Format entry data
-                    entry_data = self.format_entry_data(row)
-                    
-                    # Add to batch
-                    batch.set(entry_ref, entry_data)
-                    batch_count += 1
-                    total_entries += 1
-                    
-                    if batch_count >= 500:  # Firestore batch limit
-                        batch.commit()
-                        batch = self.db.batch()
-                        batch_count = 0
-                        print(f"Committed batch, processed {total_entries} entries so far...")
-                    
-                except Exception as e:
-                    print(f"Error processing entry {index}: {str(e)}")
-                    continue
-            
-            # Commit any remaining documents
-            if batch_count > 0:
-                batch.commit()
-                print(f"Committed final batch")
-            
-            print(f"Successfully uploaded meet data: {total_entries} entries")
-            return True
-            
-        except Exception as e:
-            print(f"Error processing CSV file: {str(e)}")
-            return False
+        global meet_date  # Ensure global meet_date is used
+        # Read CSV file
+        df = pd.read_csv(csv_file)
+        print(f"Loaded {len(df)} entries from CSV file")
+        
+        # Generate meet ID and create meet collection
+        meet_id = self.generate_meet_id(csv_file)
+        meet_ref = self.db.collection('meet_data_collection').document(meet_id)
+        
+        # Extract and upload meet metadata
+        meet_metadata = self.extract_meet_metadata(df)
+        meet_ref.set({
+            'meet_id': meet_id,
+            'meet_date': meet_date,
+            'source_file': Path(csv_file).name,
+            **meet_metadata
+        })
+        
+        print(f"Created meet document with ID: {meet_id}")
+        
+        # Create entries subcollection
+        entries_ref = meet_ref.collection('entries')
+        
+        # Process entries in batches
+        batch = self.db.batch()
+        batch_count = 0
+        total_entries = 0
+        
+        print("Starting data upload to Firestore...")
+        
+        # Create a unique entry ID for each row
+        for index, row in df.iterrows():
+            try:
+                entry_id = f"{row['ANetAthleteId']}_{row['Distance']}".replace(" ", "_")
+                entry_ref = entries_ref.document(entry_id)
+                
+                # Format entry data
+                entry_data = self.format_entry_data(row)
+                
+                # Add to batch
+                batch.set(entry_ref, entry_data)
+                batch_count += 1
+                total_entries += 1
+                
+                if batch_count >= 500:  # Firestore batch limit
+                    batch.commit()
+                    batch = self.db.batch()
+                    batch_count = 0
+                    print(f"Committed batch, processed {total_entries} entries so far...")
+                
+            except Exception as e:
+                print(f"Error processing entry {index}: {str(e)}")
+                continue
+        
+        # Commit any remaining documents
+        if batch_count > 0:
+            batch.commit()
+            print(f"Committed final batch")
+        
+        print(f"Successfully uploaded meet data: {total_entries} entries")
+        return True
 
 def process_meets(csv_files):
     """Process multiple meet CSV files."""
@@ -207,8 +208,20 @@ def process_meets(csv_files):
             print(f"Failed to process {csv_file}")
 
 def main():
+    global meet_date  # Ensure global meet_date is used
     # List of CSV files to process
     csv_files = ["mock-meet-entries.csv"]  # Add more files as needed
+    
+    # Get meet date from user
+    meet_date_input = input("Please enter the date of the meet (YYYY-MM-DD): ")
+    try:
+        # Validate date format
+        datetime.strptime(meet_date_input, '%Y-%m-%d')
+        meet_date = meet_date_input  # Set global meet_date
+    except ValueError:
+        print("Invalid date format. Please use YYYY-MM-DD format.")
+        return False
+    
     process_meets(csv_files)
 
 if __name__ == "__main__":
