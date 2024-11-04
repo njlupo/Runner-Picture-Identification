@@ -1,0 +1,10 @@
+{
+    "image_name": "coaches_invite_indoor_2020/test6.JPG",
+    "timestamp": "2024-11-02 15:45:46",
+    "detections": [
+        {
+            "bib": "1164",
+            "confidence": 0.9984424114227295
+        }
+    ]
+}

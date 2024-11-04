@@ -124,7 +124,7 @@ def list_images_in_firebase_folder(folder_name):
     try:
         # Use a new iterator each time you list blobs
         blobs = bucket.list_blobs(prefix=folder_name + '/')
-        image_files = [blob.name for blob in blobs if blob.name.endswith(('.jpg', '.png'))]
+        image_files = [blob.name for blob in blobs if blob.name.endswith(('.jpg', '.png', '.JPG', '.jpeg'))]
 
         if not image_files:
             print('No image files found in the folder.')
@@ -149,7 +149,7 @@ def download_image_from_firebase(blob_name):
         raise  # Re-raise exception to be caught in the main loop
 
 def main():
-    folder_name = 'testimages'  # The name of the folder in Firebase Storage
+    folder_name = 'coaches_invite_indoor_2020'  # The name of the folder in Firebase Storage
     print(f"Connecting to Firebase Storage bucket: {bucket.name}")
     
     image_files = list_images_in_firebase_folder(folder_name)

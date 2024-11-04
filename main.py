@@ -83,7 +83,16 @@ class BibNumberDetector:
                 'error': str(e)
             }
 
-    def update_firestore_metadata(self, image_path, image, detections):
+    def get_user_confirmed_date(self, default_date):
+        """Prompt the user to confirm or change the date."""
+        user_input = input(f"The date of the photos is {default_date}. Is this correct? (y/n): ").strip().lower()
+        if user_input == 'y':
+            return default_date
+        else:
+            new_date = input("Please enter the correct date (YYYY-MM-DD): ").strip()
+            return new_date
+
+    def update_firestore_metadata(self, image_path, image, detections, confirmed_date):
         """Update the picture_metadata collection with image and detection information."""
         try:
             # Get basic image metadata
@@ -102,7 +111,8 @@ class BibNumberDetector:
                 'total_detections': len(detections),
                 'has_detections': len(detections) > 0,
                 'processing_timestamp': datetime.now().isoformat(),
-                'last_updated': SERVER_TIMESTAMP
+                'last_updated': SERVER_TIMESTAMP,
+                'date': confirmed_date  # Include the confirmed date
             })
 
             # Create a document reference using the image name as the document ID
@@ -169,15 +179,7 @@ class BibNumberDetector:
             if num in valid_numbers
         ]
 
-        # Save results and update Firestore
-        self.update_firestore_metadata(image_name, original_pil_image, detection_metadata)
-
-        if valid_numbers:
-            print(f"Detected bib numbers in {image_name}: {', '.join(valid_numbers)}")
-        else:
-            print(f"No bib numbers detected in {image_name}")
-
-        return list(valid_numbers)
+        return detection_metadata, valid_numbers
 
 def list_images_in_firebase_folder(folder_name):
     """List all image files in the specified folder in Firebase Storage."""
@@ -208,7 +210,7 @@ def download_image_from_firebase(blob_name):
         raise
 
 def main():
-    folder_name = 'testimages'
+    folder_name = 'coaches_invite_indoor_2020'
     print(f"Connecting to Firebase Storage bucket: {bucket.name}")
     
     image_files = list_images_in_firebase_folder(folder_name)
@@ -218,6 +220,9 @@ def main():
         return
 
     detector = BibNumberDetector()
+    all_detections = []
+    all_valid_numbers = set()
+    date_to_check = datetime.now().date().isoformat()  # Default date for confirmation
 
     for image_file in image_files:
         try:
@@ -226,10 +231,27 @@ def main():
             # Convert to RGB for processing while keeping original for metadata
             rgb_pil_image = pil_image.convert('RGB')
             img_cv = cv2.cvtColor(np.array(rgb_pil_image), cv2.COLOR_RGB2BGR)
-            detector.process_image(img_cv, image_file, pil_image)
+            
+            detection_metadata, valid_numbers = detector.process_image(img_cv, image_file, pil_image)
+            all_detections.extend(detection_metadata)
+            all_valid_numbers.update(valid_numbers)
+            
         except Exception as e:
             print(f"Error processing {image_file}: {str(e)}")
             continue
+
+    # Confirm the date for all processed images
+    if all_detections:
+        confirmed_date = detector.get_user_confirmed_date(date_to_check)
+
+        # Update Firestore for all processed images with the confirmed date
+        for image_file in image_files:
+            detector.update_firestore_metadata(image_file, pil_image, all_detections, confirmed_date)
+
+    if all_valid_numbers:
+        print(f"Detected bib numbers across all images: {', '.join(all_valid_numbers)}")
+    else:
+        print("No bib numbers detected in any images.")
 
 if __name__ == '__main__':
     main()

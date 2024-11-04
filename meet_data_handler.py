@@ -1,7 +1,7 @@
 import os
 import csv
 import firebase_admin
-from firebase_admin import credentials, firestore
+from firebase_admin import credentials, firestore, storage
 from datetime import datetime
 import pandas as pd
 import numpy as np
@@ -18,6 +18,7 @@ class MeetDataHandler:
         
         # Get Firebase configurations
         firebase_project_id = os.getenv('FIREBASE_PROJECT_ID')
+        storage_bucket = os.getenv('FIREBASE_STORAGE_BUCKET')
         
         # Initialize Firebase if not already initialized
         try:
@@ -25,11 +26,31 @@ class MeetDataHandler:
         except ValueError:
             cred = credentials.Certificate("bib-identification-firebase-adminsdk-uphui-70219c093a.json")
             firebase_admin.initialize_app(cred, {
-                'projectId': firebase_project_id
+                'projectId': firebase_project_id,
+                'storageBucket': storage_bucket
             })
         
-        # Initialize Firestore
+        # Initialize Firestore and Storage
         self.db = firestore.client()
+        self.bucket = storage.bucket()
+        
+        # Get meet information from user
+        self.meet_name = input("Enter the meet name: ").strip()
+        self.meet_date = input("Enter the meet date (YYYYMMDD): ").strip()
+        self.file_path = input("Enter the file path: ").strip()
+        self.file_name = os.path.basename(self.file_path)
+        
+        # Create folder name and path
+        self.picture_folder_name = f"{self.meet_name.lower().replace(' ', '_')}_{self.meet_date}"
+        self.picture_folder_path = f"{storage_bucket}/{self.picture_folder_name}"
+
+    def upload_to_storage(self, local_file_path, folder_name):
+        """Upload a file to Firebase Storage within a specified folder."""
+        blob = self.bucket.blob(f"{folder_name}/{Path(local_file_path).name}")
+        blob.upload_from_filename(local_file_path)
+        
+        print(f"Uploaded file to storage path: {folder_name}/{Path(local_file_path).name}")
+        return blob.public_url
 
     def convert_to_native_type(self, value):
         """Convert numpy/pandas types to native Python types."""
@@ -62,17 +83,13 @@ class MeetDataHandler:
     def generate_meet_id(self, filepath):
         """Generate a meet ID from the CSV filename."""
         base_name = Path(filepath).stem.lower()
-        # Remove common words and special characters
         base_name = base_name.replace('meet', '').replace('entries', '').replace('results', '')
         base_name = ''.join(e for e in base_name if e.isalnum())
-        # Add timestamp for uniqueness
-        timestamp = datetime.now().strftime('%Y%m%d')
-        return f"{base_name}_{timestamp}"
+        return f"{base_name}_{self.meet_date}"  # Using meet_date instead of current date
 
     def extract_meet_metadata(self, df):
         """Extract metadata about the meet from the dataset."""
         def safe_unique(series):
-            """Safely get unique values and convert to native Python types."""
             try:
                 return [self.convert_to_native_type(x) for x in series.unique() if pd.notna(x)]
             except:
@@ -87,14 +104,30 @@ class MeetDataHandler:
             'genders': [str(x) for x in safe_unique(df['Gender']) if x is not None],
             'team_list': [str(x) for x in safe_unique(df['TeamName']) if x is not None],
             'processing_date': datetime.now().isoformat(),
-            'last_updated': datetime.now().isoformat()
+            'last_updated': datetime.now().isoformat(),
+            'file_info': {
+                'file_path': self.file_path,
+                'file_name': self.file_name
+            },
+            'picture_folder': {
+                'picture_folder_path': self.picture_folder_path,
+                'picture_folder_name': self.picture_folder_name
+            }
         }
 
     def format_entry_data(self, row):
         """Format a single meet entry."""
         try:
             return {
-                'meet_date': str(meet_date),  # Use global meet_date
+                'meet_date': self.meet_date,
+                'picture_folder': {
+                    'picture_folder_path': self.picture_folder_path,
+                    'picture_folder_name': self.picture_folder_name
+                },
+                'file_info': {
+                    'file_path': self.file_path,
+                    'file_name': self.file_name
+                },
                 'athlete': {
                     'id': str(row['ANetAthleteId']) if pd.notna(row['ANetAthleteId']) else '',
                     'first_name': str(row['FirstName']) if pd.notna(row['FirstName']) else '',
@@ -143,106 +176,58 @@ class MeetDataHandler:
             print(f"Error formatting entry data: {str(e)}")
             raise
 
-    def upload_to_firestore(self, csv_file):
-        """Process CSV file and upload data to Firestore as a meet collection."""
-        global meet_date  # Ensure global meet_date is used
+    def upload_to_firestore(self, collection_name, document_id, data):
+        """Upload data to Firestore."""
+        try:
+            doc_ref = self.db.collection(collection_name).document(document_id)
+            doc_ref.set(data)
+            print(f"Successfully uploaded to Firestore: {collection_name}/{document_id}")
+        except Exception as e:
+            print(f"Error uploading to Firestore: {str(e)}")
+            raise
+
+    def process_meets(self, csv_filepath):
+        """Process meet data from CSV and upload to Firestore."""
         try:
             # Read CSV file
-            df = pd.read_csv(csv_file)
-            print(f"Loaded {len(df)} entries from CSV file")
+            df = pd.read_csv(csv_filepath)
             
-            # Generate meet ID and create meet collection
-            meet_id = self.generate_meet_id(csv_file)
-            meet_ref = self.db.collection('meet_data_collection').document(meet_id)
+            # Generate meet ID
+            meet_id = self.generate_meet_id(csv_filepath)
             
-            # Extract and upload meet metadata
+            # Extract meet metadata
             meet_metadata = self.extract_meet_metadata(df)
-            meet_ref.set({
-                'meet_id': meet_id,
-                'meet_date': meet_date,
-                'source_file': Path(csv_file).name,
-                **meet_metadata
-            })
             
-            print(f"Created meet document with ID: {meet_id}")
+            # Upload meet metadata to Firestore
+            self.upload_to_firestore('meet_data_collection', meet_id, meet_metadata)
             
-            # Create entries subcollection
-            entries_ref = meet_ref.collection('entries')
+            # Process each entry
+            for _, row in df.iterrows():
+                entry_data = self.format_entry_data(row)
+                entry_id = f"{meet_id}_{row['ANetAthleteId']}"
+                self.upload_to_firestore(f'meet_data_collection/{meet_id}/entries', entry_id, entry_data)
             
-            # Process entries in batches
-            batch = self.db.batch()
-            batch_count = 0
-            total_entries = 0
-            
-            print("Starting data upload to Firestore...")
-            
-            # Create a unique entry ID for each row
-            for index, row in df.iterrows():
-                try:
-                    athlete_id = str(row['ANetAthleteId']) if pd.notna(row['ANetAthleteId']) else 'unknown'
-                    distance = str(row['Distance']) if pd.notna(row['Distance']) else 'unknown'
-                    entry_id = f"{athlete_id}_{distance}".replace(" ", "_")
-                    entry_ref = entries_ref.document(entry_id)
-                    
-                    # Format entry data
-                    entry_data = self.format_entry_data(row)
-                    
-                    # Add to batch
-                    batch.set(entry_ref, entry_data)
-                    batch_count += 1
-                    total_entries += 1
-                    
-                    if batch_count >= 500:  # Firestore batch limit
-                        batch.commit()
-                        batch = self.db.batch()
-                        batch_count = 0
-                        print(f"Committed batch, processed {total_entries} entries so far...")
-                    
-                except Exception as e:
-                    print(f"Error processing entry {index}: {str(e)}")
-                    continue
-            
-            # Commit any remaining documents
-            if batch_count > 0:
-                batch.commit()
-                print(f"Committed final batch")
-            
-            print(f"Successfully uploaded meet data: {total_entries} entries")
-            return True
+            print(f"Successfully processed meet: {meet_id}")
+            return meet_id
             
         except Exception as e:
-            print(f"Error in upload_to_firestore: {str(e)}")
-            return False
-
-def process_meets(csv_files):
-    """Process multiple meet CSV files."""
-    handler = MeetDataHandler()
-    
-    for csv_file in csv_files:
-        print(f"\nProcessing meet file: {csv_file}")
-        success = handler.upload_to_firestore(csv_file)
-        
-        if success:
-            print(f"Successfully processed {csv_file}")
-        else:
-            print(f"Failed to process {csv_file}")
+            print(f"Error processing meet: {str(e)}")
+            raise
 
 def main():
-    global meet_date  # Ensure global meet_date is used
-    # List of CSV files to process
-    csv_files = ["andy_meet.csv"]  # Add more files as needed
+    handler = MeetDataHandler()
     
-    # Get meet date from user
-    meet_date_input = input("Please enter the date of the meet (YYYY-MM-DD): ")
-    try:
-        # Validate date format
-        datetime.strptime(meet_date_input, '%Y-%m-%d')
-        meet_date = meet_date_input  # Set global meet_date
-    except ValueError:
-        print("Invalid date format. Please use YYYY-MM-DD format.")
-        return False
+    # Process meet using the file path provided during initialization
+    meet_id = handler.process_meets(handler.file_path)
     
-    process_meets(csv_files)
+    # Upload to Firebase Storage
+    folder_name = handler.picture_folder_name
+    public_url = handler.upload_to_storage(handler.file_path, folder_name)
+    
+    print(f"Meet processed successfully. Meet ID: {meet_id}")
+    print(f"File uploaded successfully. Public URL: {public_url}")
+    print(f"Picture folder name: {handler.picture_folder_name}")
+    print(f"Picture folder path: {handler.picture_folder_path}")
 
 if __name__ == "__main__":
     main()
