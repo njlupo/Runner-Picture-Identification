@@ -4,6 +4,7 @@ from firebase_admin import credentials, firestore
 from datetime import datetime
 import pytz
 from dotenv import load_dotenv
+import traceback
 
 class AthleteTrackingHandler:
     def __init__(self):
@@ -35,196 +36,169 @@ class AthleteTrackingHandler:
 
     def find_existing_athlete(self, athlete_key):
         """Check if athlete already exists in the database."""
-        athletes_ref = self.db.collection('athlete_data')
-        query = athletes_ref.where('athlete_key', '==', athlete_key).limit(1)
-        docs = query.get()
-        return next(iter(docs), None)
-
-    def parse_date(self, date_str):
-        """Parse different date formats and return a date object."""
         try:
-            # Try parsing ISO format first
-            return datetime.fromisoformat(date_str).date()
-        except (ValueError, TypeError):
-            try:
-                # Try parsing Firebase timestamp format
-                # Example: "October 31, 2024 at 2:29:42 PM UTC-4"
-                if isinstance(date_str, str) and "at" in date_str:
-                    # Parse Firebase timestamp format
-                    date_parts = date_str.split(" at ")[0]
-                    return datetime.strptime(date_parts, "%B %d, %Y").date()
-            except (ValueError, TypeError):
-                return None
+            athletes_ref = self.db.collection('athlete_data')
+            query = athletes_ref.where('athlete_key', '==', athlete_key).limit(1)
+            docs = query.get()
+            return next(iter(docs), None)
+        except Exception as e:
+            print(f"Error in find_existing_athlete: {str(e)}")
+            print(traceback.format_exc())
+            return None
 
-    def find_photos_by_bib_and_date(self, bib_number, meet_date):
-        """Find all photos containing a specific bib number on a specific date."""
+    def find_photos_by_bib_and_meetid(self, bib_number, meetid):
+        """Find all photos containing a specific bib number for a specific meet ID."""
         photos = []
         try:
-            # Parse meet date
-            meet_date_obj = self.parse_date(meet_date)
-            if not meet_date_obj:
-                print(f"Warning: Could not parse meet date: {meet_date}")
-                return photos
-            
             # Query the picture_metadata collection
-            picture_refs = self.db.collection('picture_metadata').stream()
+            photo_query = self.db.collection('picture_metadata')\
+                .where('meet_id', '==', meetid)\
+                .stream()
             
-            for doc in picture_refs:
+            for doc in photo_query:
                 picture_data = doc.to_dict()
                 detections = picture_data.get('detections', [])
                 
-                # Try multiple date fields
-                photo_date = None
-                
-                # Check all possible date fields
-                date_fields = [
-                    picture_data.get('d_at'),  # Firebase timestamp
-                    picture_data.get('detected_at'),
-                    picture_data.get('last_updated'),
-                    picture_data.get('processing_timestamp'),
-                    picture_data.get('upload_date'),
-                    picture_data.get('created_at')
-                ]
-                
-                for date_field in date_fields:
-                    if date_field:
-                        parsed_date = self.parse_date(date_field)
-                        if parsed_date:
-                            photo_date = parsed_date
-                            break
-                
-                # Skip if no valid date found
-                if not photo_date:
-                    print(f"Warning: No valid date found for photo {doc.id}")
-                    continue
-                
-                # Compare dates
-                if photo_date == meet_date_obj:
-                    # Check bib numbers in detections
-                    for detection in detections:
-                        if str(detection.get('bib_number', '')) == str(bib_number):
-                            photo_ref = self.db.collection('picture_metadata').document(doc.id)
-                            photos.append({
-                                'photo_id': doc.id,
-                                'photo_ref': photo_ref,
-                                'storage_path': picture_data.get('storage_path', ''),
-                                'confidence': detection.get('confidence', 0),
-                                'detected_at': picture_data.get('detected_at'),
-                                'upload_date': picture_data.get('upload_date'),
-                                'created_at': picture_data.get('created_at'),
-                                'd_at': str(picture_data.get('d_at')),
-                                'processing_timestamp': picture_data.get('processing_timestamp'),
-                                'meet_photo': True
-                            })
-                            print(f"Found matching photo for bib {bib_number} on {photo_date}")
+                # Check if this picture contains the bib number we're looking for
+                for detection in detections:
+                    if str(detection.get('bib_number', '')) == str(bib_number):
+                        photo_ref = self.db.collection('picture_metadata').document(doc.id)
+                        photos.append({
+                            'photo_id': doc.id,
+                            'photo_ref': photo_ref,
+                            'storage_path': picture_data.get('storage_path', ''),
+                            'confidence': detection.get('confidence', 0),
+                            'detected_at': picture_data.get('detected_at', ''),
+                            'meet_photo': True
+                        })
+                        print(f"Found matching photo for bib {bib_number} in meet {meetid}")
             
             if not photos:
-                print(f"No matching photos found for bib {bib_number} on {meet_date_obj}")
+                print(f"No matching photos found for bib {bib_number} in meet {meetid}")
             
             return photos
         except Exception as e:
-            print(f"Error finding photos for bib {bib_number} on date {meet_date}: {str(e)}")
+            print(f"Error finding photos for bib {bib_number} in meet {meetid}: {str(e)}")
+            print(traceback.format_exc())
             return []
 
     def format_athlete_data(self, entry_data, meet_id):
         """Format athlete data for new entry."""
-        bib_number = entry_data['athlete']['competition_number']
-        # Ensure we have a valid meet date
-        meet_date = entry_data.get('meet_date')
-        if not meet_date:
-            meet_date = datetime.now().isoformat()
-            print(f"Warning: No meet date found for athlete {entry_data['athlete']['first_name']} {entry_data['athlete']['last_name']}, using current date")
-        
-        photos = self.find_photos_by_bib_and_date(bib_number, meet_date)
-        
-        # Create reference to the meet document
-        meet_ref = self.db.collection('meet_data_collection').document(meet_id)
-        
-        return {
-            'athlete_key': self.generate_athlete_key(entry_data),
-            'personal_info': {
-                'first_name': entry_data['athlete']['first_name'],
-                'last_name': entry_data['athlete']['last_name'],
-                'birthdate': entry_data['athlete'].get('birthdate', ''),
-                'gender': entry_data['athlete']['gender'],
-            },
-            'athlete_id': entry_data['athlete']['id'],
-            'team_info': {
-                'team_name': entry_data['team']['name'],
-                'team_code': entry_data['team']['code'],
-                'team_city': entry_data['team']['city'],
-                'team_state': entry_data['team']['state']
-            },
-            'competition_history': {
-                'entries': [{
-                    'bib_number': bib_number,
-                    'date': meet_date,
-                    'meet_ref': meet_ref,
-                    'photos': photos
-                }]
-            },
-            'system_info': {
-                'created_at': datetime.now().isoformat(),
-                'last_updated': datetime.now().isoformat(),
-                'last_processed_meet': meet_id
+        try:
+            bib_number = entry_data['athlete']['competition_number']
+            
+            # Get the meetID from meet_data document
+            meet_doc = self.db.collection('meet_data_collection').document(meet_id).get()
+            meet_data = meet_doc.to_dict()
+            meetid = meet_data.get('meetID')
+            
+            if not meetid:
+                print(f"Warning: No meetID found in meet document {meet_id}, using meet_id")
+                meetid = meet_id
+            
+            photos = self.find_photos_by_bib_and_meetid(bib_number, meetid)
+            
+            # Create reference to the meet document
+            meet_ref = self.db.collection('meet_data_collection').document(meet_id)
+            
+            return {
+                'athlete_key': self.generate_athlete_key(entry_data),
+                'personal_info': {
+                    'first_name': entry_data['athlete']['first_name'],
+                    'last_name': entry_data['athlete']['last_name'],
+                    'birthdate': entry_data['athlete'].get('birthdate', ''),
+                    'gender': entry_data['athlete']['gender'],
+                },
+                'athlete_id': entry_data['athlete']['id'],
+                'team_info': {
+                    'team_name': entry_data['team']['name'],
+                    'team_code': entry_data['team']['code'],
+                    'team_city': entry_data['team']['city'],
+                    'team_state': entry_data['team']['state']
+                },
+                'competition_history': {
+                    'entries': [{
+                        'bib_number': bib_number,
+                        'meetID': meetid,
+                        'meet_ref': meet_ref,
+                        'photos': photos
+                    }]
+                },
+                'system_info': {
+                    'created_at': datetime.now().isoformat(),
+                    'last_updated': datetime.now().isoformat(),
+                    'last_processed_meet': meet_id
+                }
             }
-        }
+        except Exception as e:
+            print(f"Error in format_athlete_data: {str(e)}")
+            print(traceback.format_exc())
+            raise
 
     def update_athlete_record(self, doc_ref, entry_data, meet_id):
         """Update existing athlete record with new meet and bib information."""
-        bib_number = entry_data['athlete']['competition_number']
-        meet_ref = self.db.collection('meet_data_collection').document(meet_id)
-        
-        # Ensure we have a valid meet date
-        meet_date = entry_data.get('meet_date')
-        if not meet_date:
-            meet_date = datetime.now().isoformat()
-            print(f"Warning: No meet date found for athlete {entry_data['athlete']['first_name']} {entry_data['athlete']['last_name']}, using current date")
+        try:
+            bib_number = entry_data['athlete']['competition_number']
+            meet_ref = self.db.collection('meet_data_collection').document(meet_id)
             
-        photos = self.find_photos_by_bib_and_date(bib_number, meet_date)
-        
-        @firestore.transactional
-        def update_in_transaction(transaction, doc_ref, bib_number, meet_ref, meet_date, photos):
-            doc = doc_ref.get(transaction=transaction)
-            doc_data = doc.to_dict()
+            # Get the meetID from meet_data document
+            meet_doc = self.db.collection('meet_data_collection').document(meet_id).get()
+            meet_data = meet_doc.to_dict()
+            meetid = meet_data.get('meetID')
             
-            # Get existing data
-            competition_history = doc_data.get('competition_history', {})
-            entries = competition_history.get('entries', [])
+            if not meetid:
+                print(f"Warning: No meetID found in meet document {meet_id}, using meet_id")
+                meetid = meet_id
             
-            # Check if this entry combination already exists
-            entry_exists = False
-            for entry in entries:
-                if (entry.get('bib_number') == bib_number and 
-                    entry.get('date') == meet_date and 
-                    entry.get('meet_ref').path == meet_ref.path):
-                    # Update photos for existing entry
-                    if photos:  # Only update if we found matching photos
-                        entry['photos'] = photos
-                    entry_exists = True
-                    break
+            photos = self.find_photos_by_bib_and_meetid(bib_number, meetid)
             
-            # Add new entry if it doesn't exist
-            if not entry_exists:
-                entries.append({
-                    'bib_number': bib_number,
-                    'date': meet_date,
-                    'meet_ref': meet_ref,
-                    'photos': photos
+            @firestore.transactional
+            def update_in_transaction(transaction, doc_ref, bib_number, meet_ref, meetid, photos):
+                doc = doc_ref.get(transaction=transaction)
+                doc_data = doc.to_dict()
+                
+                # Get existing data
+                competition_history = doc_data.get('competition_history', {})
+                entries = competition_history.get('entries', [])
+                
+                # Check if this entry combination already exists
+                entry_exists = False
+                for entry in entries:
+                    if (entry.get('bib_number') == bib_number and 
+                        entry.get('meetID') == meetid and 
+                        entry.get('meet_ref').path == meet_ref.path):
+                        # Update photos for existing entry
+                        if photos:  # Only update if we found matching photos
+                            entry['photos'] = photos
+                        entry_exists = True
+                        break
+                
+                # Add new entry if it doesn't exist
+                if not entry_exists:
+                    entries.append({
+                        'bib_number': bib_number,
+                        'meetID': meetid,
+                        'meet_ref': meet_ref,
+                        'photos': photos
+                    })
+                
+                # Update the document
+                transaction.update(doc_ref, {
+                    'competition_history.entries': entries,
+                    'system_info.last_updated': datetime.now().isoformat(),
+                    'system_info.last_processed_meet': meet_id
                 })
-            
-            # Update the document
-            transaction.update(doc_ref, {
-                'competition_history.entries': entries,
-                'system_info.last_updated': datetime.now().isoformat(),
-                'system_info.last_processed_meet': meet_id
-            })
-            
-            return len(entries), sum(len(entry.get('photos', [])) for entry in entries)
+                
+                return len(entries), sum(len(entry.get('photos', [])) for entry in entries)
 
-        # Start a transaction
-        transaction = self.db.transaction()
-        return update_in_transaction(transaction, doc_ref, bib_number, meet_ref, meet_date, photos)
+            # Start a transaction
+            transaction = self.db.transaction()
+            return update_in_transaction(transaction, doc_ref, bib_number, meet_ref, meetid, photos)
+            
+        except Exception as e:
+            print(f"Error in update_athlete_record: {str(e)}")
+            print(traceback.format_exc())
+            return 0, 0
 
     def process_meet_entries(self, meet_id):
         """Process entries from a specific meet in meet_data_collection."""
@@ -281,6 +255,7 @@ class AthleteTrackingHandler:
                     
                 except Exception as e:
                     print(f"Error processing athlete {athlete_id}: {str(e)}")
+                    print(traceback.format_exc())
                     continue
             
             print(f"\nProcessing completed for meet {meet_id}:")
@@ -291,6 +266,7 @@ class AthleteTrackingHandler:
             
         except Exception as e:
             print(f"Error processing meet data: {str(e)}")
+            print(traceback.format_exc())
             return False
 
     def process_all_untracked_meets(self):
@@ -316,6 +292,7 @@ class AthleteTrackingHandler:
                 
         except Exception as e:
             print(f"Error processing meets: {str(e)}")
+            print(traceback.format_exc())
 
 def main():
     handler = AthleteTrackingHandler()
