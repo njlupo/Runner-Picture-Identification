@@ -13,6 +13,7 @@ from datetime import datetime
 from dotenv import load_dotenv
 import firebase_admin
 from firebase_admin import credentials, storage, firestore
+import traceback
 
 # Load Firebase configuration from .env file
 load_dotenv()
@@ -49,6 +50,37 @@ class BibNumberDetector:
         self.number_frequencies = Counter()
         self.results_dir = Path('./results2')
         self.results_dir.mkdir(exist_ok=True)
+        self.meet_id_cache = {}  # Cache for folder name to meet ID mapping
+
+    def get_meet_id_for_folder(self, folder_name):
+        """Get the meet ID for a given folder name from Firestore."""
+        # Check cache first
+        if folder_name in self.meet_id_cache:
+            return self.meet_id_cache[folder_name]
+
+        try:
+            # Query the meet_data_collection for documents where picture_folder matches
+            query = db.collection('meet_data_collection')\
+                .where('picture_folder.picture_folder_name', '==', folder_name)\
+                .limit(1)\
+                .get()
+
+            # Get the first matching document
+            docs = list(query)
+            if docs:
+                meet_id = docs[0].id
+                self.meet_id_cache[folder_name] = meet_id
+                print(f"Found meet ID {meet_id} for folder {folder_name}")
+                return meet_id
+
+            print(f"Warning: No meet ID found for folder {folder_name}")
+            self.meet_id_cache[folder_name] = None
+            return None
+
+        except Exception as e:
+            print(f"Error getting meet ID for folder {folder_name}: {str(e)}")
+            print(traceback.format_exc())
+            return None
 
     def validate_bib_number(self, text, confidence):
         """Enhanced validation for bib numbers with substring and frequency checks."""
@@ -75,29 +107,34 @@ class BibNumberDetector:
         print(f"Saved results locally to {metadata_path}")
 
     def save_to_firestore(self, metadata, folder_name, image_name):
-    #Save detection results to Firestore picture_metadata collection.
+        """Save detection results to Firestore picture_metadata collection."""
         try:
-        # Create a sanitized document ID by replacing invalid characters
-        # and ensuring the path is properly structured
+            # Create a sanitized document ID without slashes
             doc_id = f"{folder_name}_{Path(image_name).stem}".replace('/', '_').replace('.', '_')
+            
+            # Get meet ID for the folder
+            meet_id = self.get_meet_id_for_folder(folder_name)
             
             # Add additional metadata
             metadata.update({
                 "folder_name": folder_name,
                 "storage_path": f"{folder_name}/{image_name}",
-                "processed_at": datetime.now().isoformat(),
+                "meet_id": folder_name,  #meet_ID is not meet id
+                "detected_at": datetime.now().isoformat(),
                 "last_updated": datetime.now().isoformat()
             })
-                
+            
             # Save to Firestore using the sanitized document ID
             doc_ref = db.collection('picture_metadata').document(doc_id)
             doc_ref.set(metadata, merge=True)
             
             print(f"Saved metadata to Firestore with ID: {doc_id}")
+            if meet_id:
+                print(f"Associated with meet ID: {meet_id}")
+                
         except Exception as e:
             print(f"Error saving to Firestore: {str(e)}")
-            raise  # Re-raise the exception to see the full error stack trace
-
+            print(traceback.format_exc())
 
     def process_image(self, image, folder_name, image_name):
         """Process a single image and return detected bib numbers."""
@@ -133,8 +170,8 @@ class BibNumberDetector:
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "detections": [
                 {
-                    "bib": num,
-                    "confidence": conf
+                    "bib_number": num,  # Changed from "bib" to "bib_number"
+                    "confidence": float(conf)  # Ensure confidence is float
                 }
                 for num, conf in unique_detections.items()
                 if num in valid_numbers
@@ -169,6 +206,7 @@ def list_all_folders():
         return sorted(list(folders))
     except Exception as e:
         print(f"Error listing folders: {str(e)}")
+        print(traceback.format_exc())
         return []
 
 def list_images_in_folder(folder_name):
@@ -178,6 +216,7 @@ def list_images_in_folder(folder_name):
         return [blob.name for blob in blobs if blob.name.lower().endswith(('.jpg', '.jpeg', '.png'))]
     except Exception as e:
         print(f"Error listing images in folder '{folder_name}': {str(e)}")
+        print(traceback.format_exc())
         return []
 
 def download_image_from_firebase(blob_name):
@@ -188,6 +227,7 @@ def download_image_from_firebase(blob_name):
         return Image.open(io.BytesIO(image_data)).convert('RGB')
     except Exception as e:
         print(f"Error downloading image '{blob_name}': {str(e)}")
+        print(traceback.format_exc())
         raise
 
 def main():
@@ -209,6 +249,13 @@ def main():
     for folder_name in folders:
         print(f"\nProcessing folder: {folder_name}")
         
+        # Get meet ID for the folder
+        meet_id = detector.get_meet_id_for_folder(folder_name)
+        if meet_id:
+            print(f"Found meet ID: {meet_id}")
+        else:
+            print(f"Warning: No meet ID found for folder {folder_name}")
+        
         # Get all images in the folder
         image_files = list_images_in_folder(folder_name)
         
@@ -227,6 +274,7 @@ def main():
                 detector.process_image(img_cv, folder_name, Path(image_file).name)
             except Exception as e:
                 print(f"Error processing {image_file}: {str(e)}")
+                print(traceback.format_exc())
                 continue
 
     print("\nProcessing complete!")

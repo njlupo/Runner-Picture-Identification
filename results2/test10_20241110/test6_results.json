@@ -1,9 +1,9 @@
 {
     "image_name": "test6.JPG",
-    "timestamp": "2024-11-04 13:54:40",
+    "timestamp": "2024-11-04 14:15:00",
     "detections": [
         {
-            "bib": "1164",
+            "bib_number": "1164",
             "confidence": 0.9984424114227295
         }
     ]

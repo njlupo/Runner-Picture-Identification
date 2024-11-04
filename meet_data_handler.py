@@ -112,7 +112,8 @@ class MeetDataHandler:
             'picture_folder': {
                 'picture_folder_path': self.picture_folder_path,
                 'picture_folder_name': self.picture_folder_name
-            }
+            },
+            'meetID': self.picture_folder_name,
         }
 
     def format_entry_data(self, row):
