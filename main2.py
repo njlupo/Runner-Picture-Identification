@@ -12,7 +12,7 @@ import json
 from datetime import datetime
 from dotenv import load_dotenv
 import firebase_admin
-from firebase_admin import credentials, storage
+from firebase_admin import credentials, storage, firestore
 
 # Load Firebase configuration from .env file
 load_dotenv()
@@ -22,16 +22,20 @@ firebase_project_id = os.getenv('FIREBASE_PROJECT_ID')
 firebase_storage_bucket = os.getenv('FIREBASE_STORAGE_BUCKET')
 
 # Update the path to your service account key
-cred = credentials.Certificate("bib-identification-firebase-adminsdk-uphui-70219c093a.json")  # Adjust the path as needed
+cred = credentials.Certificate("bib-identification-firebase-adminsdk-uphui-70219c093a.json")
 
-# Initialize the Firebase Admin SDK
-firebase_admin.initialize_app(cred, {
-    'projectId': firebase_project_id,
-    'storageBucket': firebase_storage_bucket
-})
+# Initialize the Firebase Admin SDK if not already initialized
+try:
+    firebase_admin.get_app()
+except ValueError:
+    firebase_admin.initialize_app(cred, {
+        'projectId': firebase_project_id,
+        'storageBucket': firebase_storage_bucket
+    })
 
-# Access the storage bucket
+# Access the storage bucket and firestore
 bucket = storage.bucket()
+db = firestore.client()
 
 class BibNumberDetector:
     def __init__(self):
@@ -59,15 +63,43 @@ class BibNumberDetector:
                     return number
         return None
 
-    def save_locally(self, metadata, image_name):
+    def save_locally(self, metadata, folder_name, image_name):
         """Save metadata in JSON format in the results2 folder."""
+        folder_path = self.results_dir / folder_name
+        folder_path.mkdir(exist_ok=True)
+        
         base_name = Path(image_name).stem
-        metadata_path = self.results_dir / f"{base_name}_results.json"
+        metadata_path = folder_path / f"{base_name}_results.json"
         with open(metadata_path, 'w') as f:
             json.dump(metadata, f, indent=4)
         print(f"Saved results locally to {metadata_path}")
 
-    def process_image(self, image, image_name):
+    def save_to_firestore(self, metadata, folder_name, image_name):
+    #Save detection results to Firestore picture_metadata collection.
+        try:
+        # Create a sanitized document ID by replacing invalid characters
+        # and ensuring the path is properly structured
+            doc_id = f"{folder_name}_{Path(image_name).stem}".replace('/', '_').replace('.', '_')
+            
+            # Add additional metadata
+            metadata.update({
+                "folder_name": folder_name,
+                "storage_path": f"{folder_name}/{image_name}",
+                "processed_at": datetime.now().isoformat(),
+                "last_updated": datetime.now().isoformat()
+            })
+                
+            # Save to Firestore using the sanitized document ID
+            doc_ref = db.collection('picture_metadata').document(doc_id)
+            doc_ref.set(metadata, merge=True)
+            
+            print(f"Saved metadata to Firestore with ID: {doc_id}")
+        except Exception as e:
+            print(f"Error saving to Firestore: {str(e)}")
+            raise  # Re-raise the exception to see the full error stack trace
+
+
+    def process_image(self, image, folder_name, image_name):
         """Process a single image and return detected bib numbers."""
         img_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
         rotations = [0, 90, 180, 270]
@@ -109,8 +141,9 @@ class BibNumberDetector:
             ]
         }
 
-        # Save results
-        self.save_locally(metadata, image_name)
+        # Save results both locally and to Firestore
+        self.save_locally(metadata, folder_name, image_name)
+        self.save_to_firestore(metadata, folder_name, image_name)
 
         if valid_numbers:
             print(f"Detected bib numbers in {image_name}: {', '.join(valid_numbers)}")
@@ -119,21 +152,30 @@ class BibNumberDetector:
 
         return list(valid_numbers)
 
-def list_images_in_firebase_folder(folder_name):
+def list_all_folders():
+    """List all folders in Firebase Storage."""
+    try:
+        # Get all blobs
+        blobs = bucket.list_blobs()
+        
+        # Extract unique folder names
+        folders = set()
+        for blob in blobs:
+            # Get the folder name (first part of path)
+            folder = blob.name.split('/')[0]
+            if folder:
+                folders.add(folder)
+        
+        return sorted(list(folders))
+    except Exception as e:
+        print(f"Error listing folders: {str(e)}")
+        return []
+
+def list_images_in_folder(folder_name):
     """List all image files in the specified folder in Firebase Storage."""
     try:
-        # Use a new iterator each time you list blobs
         blobs = bucket.list_blobs(prefix=folder_name + '/')
-        image_files = [blob.name for blob in blobs if blob.name.endswith(('.jpg', '.png', '.JPG', '.jpeg'))]
-
-        if not image_files:
-            print('No image files found in the folder.')
-        else:
-            print(f'Found {len(image_files)} image files in "{folder_name}":')
-            for image_file in image_files:
-                print(f'Image: {image_file}')
-
-        return image_files
+        return [blob.name for blob in blobs if blob.name.lower().endswith(('.jpg', '.jpeg', '.png'))]
     except Exception as e:
         print(f"Error listing images in folder '{folder_name}': {str(e)}")
         return []
@@ -146,29 +188,48 @@ def download_image_from_firebase(blob_name):
         return Image.open(io.BytesIO(image_data)).convert('RGB')
     except Exception as e:
         print(f"Error downloading image '{blob_name}': {str(e)}")
-        raise  # Re-raise exception to be caught in the main loop
+        raise
 
 def main():
-    folder_name = 'coaches_invite_indoor_2020'  # The name of the folder in Firebase Storage
+    detector = BibNumberDetector()
+    
     print(f"Connecting to Firebase Storage bucket: {bucket.name}")
     
-    image_files = list_images_in_firebase_folder(folder_name)
-
-    if not image_files:
-        print("No images to process.")
+    # Get all folders
+    folders = list_all_folders()
+    if not folders:
+        print("No folders found in storage.")
         return
-
-    detector = BibNumberDetector()
-
-    for image_file in image_files:
-        try:
-            print(f"Downloading {image_file}")
-            image = download_image_from_firebase(image_file)
-            img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
-            detector.process_image(img_cv, image_file)
-        except Exception as e:
-            print(f"Error processing {image_file}: {str(e)}")
+    
+    print(f"Found {len(folders)} folders to process:")
+    for folder in folders:
+        print(f"- {folder}")
+    
+    # Process each folder
+    for folder_name in folders:
+        print(f"\nProcessing folder: {folder_name}")
+        
+        # Get all images in the folder
+        image_files = list_images_in_folder(folder_name)
+        
+        if not image_files:
+            print(f"No images found in folder: {folder_name}")
             continue
+        
+        print(f"Found {len(image_files)} images to process in {folder_name}")
+        
+        # Process each image in the folder
+        for image_file in image_files:
+            try:
+                print(f"\nProcessing: {image_file}")
+                image = download_image_from_firebase(image_file)
+                img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+                detector.process_image(img_cv, folder_name, Path(image_file).name)
+            except Exception as e:
+                print(f"Error processing {image_file}: {str(e)}")
+                continue
+
+    print("\nProcessing complete!")
 
 if __name__ == '__main__':
     main()
