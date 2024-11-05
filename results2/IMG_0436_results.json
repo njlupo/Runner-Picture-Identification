@@ -1,0 +1,101 @@
+{
+    "image_name": "IMG_0436.jpeg",
+    "timestamp": "2024-11-05 02:41:07",
+    "is_converted_heic": true,
+    "valid_detections": [
+        {
+            "bib_number": "1278",
+            "confidence": 0.9980735182762146
+        },
+        {
+            "bib_number": "5348",
+            "confidence": 0.9992290735244751
+        },
+        {
+            "bib_number": "12783",
+            "confidence": 0.9929676055908203
+        },
+        {
+            "bib_number": "348",
+            "confidence": 0.9983249306678772
+        }
+    ],
+    "raw_detections": [
+        {
+            "text": "348",
+            "confidence": 0.9983249306678772
+        },
+        {
+            "text": "ARSHFIELD",
+            "confidence": 0.9688630700111389
+        },
+        {
+            "text": "12783",
+            "confidence": 0.9929676055908203
+        },
+        {
+            "text": "-",
+            "confidence": 0.8080176115036011
+        },
+        {
+            "text": "1278",
+            "confidence": 0.9980735182762146
+        },
+        {
+            "text": "ARSHFIELD",
+            "confidence": 0.9757102131843567
+        },
+        {
+            "text": "12783",
+            "confidence": 0.9558233022689819
+        },
+        {
+            "text": "5348",
+            "confidence": 0.9992290735244751
+        },
+        {
+            "text": "RSSSTTTO",
+            "confidence": 0.5844018459320068
+        },
+        {
+            "text": "12783",
+            "confidence": 0.9858263731002808
+        },
+        {
+            "text": ".",
+            "confidence": 0.8558010458946228
+        },
+        {
+            "text": "E",
+            "confidence": 0.5100603699684143
+        },
+        {
+            "text": "\"4",
+            "confidence": 0.6568553447723389
+        },
+        {
+            "text": "H",
+            "confidence": 0.67170649766922
+        },
+        {
+            "text": "F.",
+            "confidence": 0.5269944071769714
+        },
+        {
+            "text": "C",
+            "confidence": 0.5151897668838501
+        },
+        {
+            "text": "-",
+            "confidence": 0.5279386043548584
+        },
+        {
+            "text": "F",
+            "confidence": 0.7875964641571045
+        },
+        {
+            "text": "+",
+            "confidence": 0.5811486840248108
+        }
+    ]
+}

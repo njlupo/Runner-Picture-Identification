@@ -1,0 +1,61 @@
+{
+    "image_name": "test11.JPG",
+    "timestamp": "2024-11-05 02:28:07",
+    "is_converted_heic": false,
+    "valid_detections": [
+        {
+            "bib_number": "2302",
+            "confidence": 0.9955946207046509
+        },
+        {
+            "bib_number": "2366",
+            "confidence": 0.9984029531478882
+        },
+        {
+            "bib_number": "2057",
+            "confidence": 0.9515655636787415
+        }
+    ],
+    "raw_detections": [
+        {
+            "text": "17",
+            "confidence": 0.9965590238571167
+        },
+        {
+            "text": "ANVERS",
+            "confidence": 0.9971751570701599
+        },
+        {
+            "text": "SEEKI16",
+            "confidence": 0.8265028595924377
+        },
+        {
+            "text": "MSTCA",
+            "confidence": 0.9506062269210815
+        },
+        {
+            "text": "2057",
+            "confidence": 0.9515655636787415
+        },
+        {
+            "text": "METCA",
+            "confidence": 0.8240193128585815
+        },
+        {
+            "text": "MORW15",
+            "confidence": 0.8121280074119568
+        },
+        {
+            "text": "2366",
+            "confidence": 0.9984029531478882
+        },
+        {
+            "text": "19",
+            "confidence": 0.9853371977806091
+        },
+        {
+            "text": "2302",
+            "confidence": 0.9955946207046509
+        }
+    ]
+}
