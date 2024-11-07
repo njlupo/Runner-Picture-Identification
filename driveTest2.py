@@ -1,110 +1,72 @@
-import os
-import io
-from PIL import Image
-import numpy as np
 import cv2
-from scipy.ndimage import rotate
+import numpy as np
+from PIL import Image
 from paddleocr import PaddleOCR
-from pathlib import Path
 import re
-from datetime import datetime
-from dotenv import load_dotenv
-import firebase_admin
-from firebase_admin import credentials, storage, firestore
 
-class BibNumberDetector:
+class LocalBibNumberDetector:
     def __init__(self):
-        # Initialize Firebase if not already done
-        if not firebase_admin._apps:
-            load_dotenv()
-            firebase_project_id = os.getenv('FIREBASE_PROJECT_ID')
-            firebase_storage_bucket = os.getenv('FIREBASE_STORAGE_BUCKET')
-            cred = credentials.Certificate("bib-identification-firebase-adminsdk-uphui-70219c093a.json")
-            firebase_admin.initialize_app(cred, {
-                'projectId': firebase_project_id,
-                'storageBucket': firebase_storage_bucket
-            })
-
-        self.bucket = storage.bucket()
-        self.db = firestore.client()
         self.ocr = PaddleOCR(
             use_angle_cls=True,
             lang='en',
             show_log=False,
-            det_db_thresh=0.3,
-            det_db_box_thresh=0.3
+            det_db_thresh=0.15,    # Further lowered for better detection
+            det_db_box_thresh=0.15, # Further lowered for better detection
+            rec_model_dir='ch_PP-OCRv3_rec',  # Specify newer model
+            det_limit_side_len=2880  # Increased max detection size
         )
-        # Initialize cache for processed images
-        self._processed_cache = {}
         
     def preprocess_image(self, image):
-        """Efficient image preprocessing for number detection."""
+        """Enhanced preprocessing specifically for race bib numbers."""
         try:
             # Convert to grayscale
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
             
-            # Apply adaptive histogram equalization
-            clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8,8))
+            # Enhance contrast with CLAHE
+            clahe = cv2.createCLAHE(clipLimit=4.0, tileGridSize=(8,8))
             enhanced = clahe.apply(gray)
             
-            # Apply bilateral filter
-            denoised = cv2.bilateralFilter(enhanced, 11, 85, 85)
+            # Apply unsharp masking for better edge definition
+            gaussian = cv2.GaussianBlur(enhanced, (0, 0), 2.0)
+            unsharp = cv2.addWeighted(enhanced, 2.0, gaussian, -1.0, 0)
             
-            # Apply adaptive thresholding
+            # Bilateral filter to preserve edges while reducing noise
+            denoised = cv2.bilateralFilter(unsharp, 9, 75, 75)
+            
+            # Local adaptive thresholding
             thresh = cv2.adaptiveThreshold(
                 denoised,
                 255,
                 cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
                 cv2.THRESH_BINARY_INV,
-                13,
-                2
+                25,  # Increased block size
+                5    # Adjusted constant
             )
             
-            return thresh
+            # Morphological operations to clean up the image
+            kernel = np.ones((2,2), np.uint8)
+            cleaned = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel)
+            
+            return cleaned
             
         except Exception as e:
             print(f"Error in preprocessing: {str(e)}")
             return image
 
-    def get_safe_document_id(self, image_path):
-        """Convert image path to a safe document ID."""
-        return image_path.replace('/', '_')
-
-    def is_image_processed(self, image_path):
-        """Check if image is processed with caching."""
-        try:
-            # Check cache first
-            if image_path in self._processed_cache:
-                return self._processed_cache[image_path]
-                
-            safe_id = self.get_safe_document_id(image_path)
-            doc_ref = self.db.collection('picture_metadata').document(safe_id)
-            doc = doc_ref.get()
-            
-            is_processed = doc.exists
-            self._processed_cache[image_path] = is_processed
-            
-            return is_processed
-            
-        except Exception as e:
-            print(f"Error checking if image is processed: {str(e)}")
-            return False
-
     def validate_bib_number(self, text, confidence):
-        """Validate bib numbers with support for 3-5 digits."""
+        """Validate bib numbers with race-specific rules."""
         try:
             text = text.strip()
-            numbers = re.findall(r'\d{3,5}', text)
+            # Look for 4-5 digit numbers (typical for race bibs)
+            numbers = re.findall(r'\d{4,5}', text)
             
             if numbers:
                 number = numbers[0]
-                # Adjust confidence thresholds based on number length
+                # More permissive confidence thresholds
                 if len(number) == 5:
-                    required_confidence = 0.65
+                    required_confidence = 0.45  # Lowered threshold
                 elif len(number) == 4:
-                    required_confidence = 0.70
-                elif len(number) == 3:
-                    required_confidence = 0.80
+                    required_confidence = 0.50  # Lowered threshold
                 else:
                     return None
                     
@@ -116,203 +78,140 @@ class BibNumberDetector:
             print(f"Error in number validation: {str(e)}")
             return None
 
-    def save_detection(self, image_name, detections):
-        """Save detection results to Firestore."""
+    def process_image(self, image_path):
+        """Process race photo with multiple enhancement attempts."""
         try:
-            folder_name = Path(image_name).parent.name
+            # Read image
+            image = cv2.imread(image_path)
+            if image is None:
+                raise ValueError(f"Could not read image at {image_path}")
+
+            valid_detections = {}
             
-            metadata = {
-                "image_name": Path(image_name).name,
-                "folder_name": folder_name,
-                "storage_path": image_name,
-                "detected_at": datetime.now().isoformat(),
-                "meet_id": folder_name,
-                "detections": [
-                    {
-                        "bib_number": num,
-                        "confidence": conf
-                    }
-                    for num, conf in detections
-                ],
-                "processed": True,
-                "processing_version": "5.0"  # Updated version number
-            }
-
-            safe_id = self.get_safe_document_id(image_name)
-            self.db.collection('picture_metadata').document(safe_id).set(metadata)
-            self._processed_cache[image_name] = True
-            print(f"Saved metadata for {image_name}")
-
-        except Exception as e:
-            print(f"Failed to save detection metadata: {str(e)}")
-
-    def process_image(self, image, image_name):
-        """Optimized image processing that detects multiple bib numbers."""
-        try:
-            # Track all high confidence detections
-            valid_detections = {}  # number -> confidence
+            # Create ROI mask focusing on typical bib locations
+            height, width = image.shape[:2]
+            roi_mask = np.zeros((height, width), dtype=np.uint8)
+            roi_mask[height//4:3*height//4, width//4:3*width//4] = 255
             
-            # Process original RGB version first
+            # Process original image
             rgb_version = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
             result = self.ocr.ocr(rgb_version)
+            self._process_result(result, valid_detections)
             
-            if result and len(result) > 0 and result[0] is not None:
-                for line in result[0]:
-                    if isinstance(line, list) and len(line) >= 2:
-                        text = line[1][0]
-                        confidence = line[1][1]
+            # Try preprocessed version
+            preprocessed = self.preprocess_image(image)
+            preprocessed = cv2.bitwise_and(preprocessed, preprocessed, mask=roi_mask)
+            result = self.ocr.ocr(preprocessed)
+            self._process_result(result, valid_detections)
+            
+            # Try with increased contrast
+            contrast = cv2.convertScaleAbs(image, alpha=2.0, beta=-50)
+            result = self.ocr.ocr(contrast)
+            self._process_result(result, valid_detections)
+            
+            # Try with multiple scales
+            scales = [0.75, 1.25, 1.5, 2.0]
+            for scale in scales:
+                width = int(image.shape[1] * scale)
+                height = int(image.shape[0] * scale)
+                resized = cv2.resize(image, (width, height))
+                result = self.ocr.ocr(resized)
+                self._process_result(result, valid_detections)
+                
+                # Also try preprocessed version at this scale
+                resized_prep = cv2.resize(preprocessed, (width, height))
+                result = self.ocr.ocr(resized_prep)
+                self._process_result(result, valid_detections)
+
+            # Print results
+            if valid_detections:
+                print("\nDetected bib numbers:")
+                for number, confidence in valid_detections.items():
+                    print(f"Bib Number: {number} (Confidence: {confidence:.2f})")
+                return list(valid_detections.keys())
+            else:
+                print("\nNo valid bib numbers detected")
+                return []
+
+        except Exception as e:
+            print(f"Error processing image: {str(e)}")
+            return []
+                
+    def _process_result(self, result, valid_detections):
+        """Helper method to process OCR results with duplicate prevention."""
+        if result and len(result) > 0 and result[0] is not None:
+            for line in result[0]:
+                if isinstance(line, list) and len(line) >= 2:
+                    text = line[1][0]
+                    confidence = line[1][1]
+                    
+                    # Additional preprocessing for text
+                    text = ''.join(filter(lambda x: x.isdigit() or x.isspace(), text))
+                    
+                    bib_number = self.validate_bib_number(text, confidence)
+                    if bib_number:
+                        # Check for similar numbers to prevent duplicates
+                        should_add = True
+                        numbers_to_remove = []
                         
-                        bib_number = self.validate_bib_number(text, confidence)
-                        if bib_number:
+                        for existing_number in valid_detections:
+                            # Check if numbers are too similar
+                            if (self._are_numbers_similar(bib_number, existing_number) or 
+                                self._is_subset(bib_number, existing_number)):
+                                # Keep the one with higher confidence
+                                if confidence > valid_detections[existing_number]:
+                                    numbers_to_remove.append(existing_number)
+                                else:
+                                    should_add = False
+                                    break
+                        
+                        # Remove any numbers that should be replaced
+                        for num in numbers_to_remove:
+                            del valid_detections[num]
+                        
+                        # Add the new number if it passed all checks
+                        if should_add:
                             valid_detections[bib_number] = confidence
 
-            # Only continue if we haven't found enough high confidence numbers
-            if len(valid_detections) < 2 or max(valid_detections.values()) < 0.85:
-                preprocessed = self.preprocess_image(image)
-                result = self.ocr.ocr(preprocessed)
-                
-                if result and len(result) > 0 and result[0] is not None:
-                    for line in result[0]:
-                        if isinstance(line, list) and len(line) >= 2:
-                            text = line[1][0]
-                            confidence = line[1][1]
-                            
-                            bib_number = self.validate_bib_number(text, confidence)
-                            if bib_number:
-                                # Keep highest confidence for each number
-                                if (bib_number not in valid_detections or 
-                                    confidence > valid_detections[bib_number]):
-                                    valid_detections[bib_number] = confidence
+    def _are_numbers_similar(self, num1, num2):
+        """Check if two numbers are similar (e.g., off by one digit)."""
+        # Convert to strings for comparison
+        str1, str2 = str(num1), str(num2)
+        
+        # If lengths are different by more than 1, not similar
+        if abs(len(str1) - len(str2)) > 1:
+            return False
+        
+        # Check for numbers that are off by one digit
+        if len(str1) == len(str2):
+            differences = sum(1 for a, b in zip(str1, str2) if a != b)
+            return differences <= 1
+        
+        return False
 
-            # Try contrast version if still need more numbers
-            if len(valid_detections) < 2 or max(valid_detections.values()) < 0.75:
-                contrast = cv2.convertScaleAbs(image, alpha=1.5, beta=10)
-                result = self.ocr.ocr(contrast)
-                
-                if result and len(result) > 0 and result[0] is not None:
-                    for line in result[0]:
-                        if isinstance(line, list) and len(line) >= 2:
-                            text = line[1][0]
-                            confidence = line[1][1]
-                            
-                            bib_number = self.validate_bib_number(text, confidence)
-                            if bib_number:
-                                if (bib_number not in valid_detections or 
-                                    confidence > valid_detections[bib_number]):
-                                    valid_detections[bib_number] = confidence
+    def _is_subset(self, num1, num2):
+        """Check if one number is contained within another."""
+        return str(num1) in str(num2) or str(num2) in str(num1)
 
-            # Post-process to remove likely duplicates or contained numbers
-            final_detections = {}
-            sorted_numbers = sorted(valid_detections.items(), 
-                                 key=lambda x: (len(x[0]), -x[1]))  # Sort by length then -confidence
-            
-            for number, confidence in sorted_numbers:
-                # Check if this number is unique (not contained in or containing others)
-                is_unique = True
-                for existing in final_detections:
-                    if (number in existing or existing in number) and number != existing:
-                        # If confidence is significantly higher, replace the existing one
-                        if confidence > final_detections[existing] + 0.1:
-                            del final_detections[existing]
-                        else:
-                            is_unique = False
-                        break
-                
-                if is_unique:
-                    final_detections[number] = confidence
 
-            if final_detections:
-                detections_list = [(num, conf) for num, conf in final_detections.items()]
-                print(f"Detected numbers in {image_name}:")
-                for num, conf in detections_list:
-                    print(f"  {num} (confidence: {conf:.2f})")
-                self.save_detection(image_name, detections_list)
-                return list(final_detections.keys())
-            
-            print(f"No valid bib numbers detected in {image_name}")
-            self.save_detection(image_name, [])
-            return []
+def main():
+    # Replace with your image path
+    image_path = r"C:\Users\nlupo\Runner-Picture-Identification\PhotoTest\test11.JPG"
+    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\PhotoTest\15642.jpg"
+    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\PhotoTest\12756.jpg"
+    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\PhotoTest\12783.jpeg"
 
-        except Exception as e:
-            print(f"Error processing image {image_name}: {str(e)}")
-            return []
 
-    def list_unprocessed_images(self, folder_name):
-        """List unprocessed images in folder."""
-        try:
-            blobs = self.bucket.list_blobs(prefix=folder_name + '/')
-            all_images = [blob.name for blob in blobs if blob.name.lower().endswith(('.jpg', '.png', '.jpeg', '.gif'))]
-            
-            unprocessed_images = [
-                img for img in all_images 
-                if not self.is_image_processed(img)
-            ]
-            
-            print(f'Found {len(unprocessed_images)} unprocessed images out of {len(all_images)} total images in "{folder_name}"')
-            return unprocessed_images
-
-        except Exception as e:
-            print(f"Error listing images in folder '{folder_name}': {str(e)}")
-            return []
-
-def process_new_images(folder_names=None):
-    """Process new images with optimized flow."""
-    detector = BibNumberDetector()
     
-    try:
-        if not folder_names:
-            # List all folders in bucket
-            all_blobs = detector.bucket.list_blobs()
-            folders = {
-                blob.name.split('/')[0] 
-                for blob in all_blobs 
-                if '/' in blob.name
-            }
-            folder_names = list(folders)
+    detector = LocalBibNumberDetector()
+    detected_numbers = detector.process_image(image_path)
 
-        total_processed = 0
-        total_numbers_detected = 0
-        
-        for folder_name in folder_names:
-            print(f"\nProcessing folder: {folder_name}")
-            
-            unprocessed_images = detector.list_unprocessed_images(folder_name)
-            
-            if not unprocessed_images:
-                print(f"No new images to process in {folder_name}")
-                continue
-            
-            folder_numbers_detected = 0
-            
-            for image_path in unprocessed_images:
-                try:
-                    print(f"\nProcessing: {image_path}")
-                    
-                    # Download and process image
-                    blob = detector.bucket.blob(image_path)
-                    image_data = blob.download_as_bytes()
-                    image = Image.open(io.BytesIO(image_data)).convert('RGB')
-                    img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
-                    
-                    detected_numbers = detector.process_image(img_cv, image_path)
-                    total_processed += 1
-                    folder_numbers_detected += len(detected_numbers)
-                    
-                except Exception as e:
-                    print(f"Error processing {image_path}: {str(e)}")
-                    continue
-            
-            print(f"\nCompleted folder {folder_name}:")
-            print(f"Processed {len(unprocessed_images)} images")
-            print(f"Detected {folder_numbers_detected} bib numbers")
-            total_numbers_detected += folder_numbers_detected
-        
-        print(f"\nProcessing complete:")
-        print(f"Processed {total_processed} images")
-        print(f"Detected {total_numbers_detected} total bib numbers")
-        
-    except Exception as e:
-        print(f"Error in process_new_images: {str(e)}")
+if __name__ == "__main__":
+    main()
 
-if __name__ == '__main__':
-    process_new_images()
+
+
+
+
+
+
