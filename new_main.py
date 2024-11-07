@@ -216,6 +216,39 @@ class BibNumberDetector:
             print(f"Error processing image {image_name}: {str(e)}")
             return []
 
+    # def _process_version(self, image_version, valid_detections):
+    #     """Helper method to process a single version of the image."""
+    #     result = self.ocr.ocr(image_version)
+    #     if result and len(result) > 0 and result[0] is not None:
+    #         for line in result[0]:
+    #             if isinstance(line, list) and len(line) >= 2:
+    #                 text = line[1][0]
+    #                 confidence = line[1][1]
+                    
+    #                 text = ''.join(filter(lambda x: x.isdigit() or x.isspace(), text))
+                    
+    #                 bib_number = self.validate_bib_number(text, confidence)
+    #                 if bib_number:
+    #                     should_add = True
+    #                     numbers_to_remove = []
+                        
+    #                     for existing_number in valid_detections:
+    #                         if (self._are_numbers_similar(bib_number, existing_number) or 
+    #                             self._is_subset(bib_number, existing_number)):
+    #                             if confidence > valid_detections[existing_number]:
+                                    
+    #                                 numbers_to_remove.append(existing_number)
+    #                             else:
+    #                                 should_add = False
+    #                                 break
+                        
+    #                     for num in numbers_to_remove:
+    #                         del valid_detections[num]
+                        
+    #                     if should_add:
+    #                         valid_detections[bib_number] = confidence
+
+
     def _process_version(self, image_version, valid_detections):
         """Helper method to process a single version of the image."""
         result = self.ocr.ocr(image_version)
@@ -225,27 +258,40 @@ class BibNumberDetector:
                     text = line[1][0]
                     confidence = line[1][1]
                     
+                    # Filter to only keep digits and spaces
                     text = ''.join(filter(lambda x: x.isdigit() or x.isspace(), text))
                     
+                    # Validate the bib number and ensure it's valid
                     bib_number = self.validate_bib_number(text, confidence)
                     if bib_number:
                         should_add = True
                         numbers_to_remove = []
                         
-                        for existing_number in valid_detections:
+                        for existing_number in list(valid_detections):
                             if (self._are_numbers_similar(bib_number, existing_number) or 
                                 self._is_subset(bib_number, existing_number)):
-                                if confidence > valid_detections[existing_number]:
+                                
+                                # Check which number is shorter and remove it
+                                if len(bib_number) > len(existing_number):
                                     numbers_to_remove.append(existing_number)
-                                else:
+                                elif len(bib_number) < len(existing_number):
                                     should_add = False
                                     break
+                                else:  # If equal in length, remove based on confidence
+                                    if confidence > valid_detections[existing_number]:
+                                        numbers_to_remove.append(existing_number)
+                                    else:
+                                        should_add = False
+                                        break
                         
+                        # Remove the numbers marked for removal
                         for num in numbers_to_remove:
                             del valid_detections[num]
                         
                         if should_add:
                             valid_detections[bib_number] = confidence
+
+
 
     def upload_metadata_to_firestore(self, metadata):
         """Upload metadata to Firestore."""
