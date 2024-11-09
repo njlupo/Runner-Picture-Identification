@@ -1,0 +1,18 @@
+2024-11-09 03:03:29,520 - __main__ - INFO - Processing meet: Andy/Dynan Meet
+2024-11-09 03:03:29,529 - __main__ - INFO - Loaded 2 entries from CSV
+2024-11-09 03:03:29,531 - __main__ - INFO - Processed 2 entries for 2 athletes
+2024-11-09 03:03:30,475 - __main__ - INFO - Committed final batch of 2 entries
+2024-11-09 03:03:30,606 - __main__ - INFO - Successfully wrote meet metadata
+2024-11-09 03:03:31,034 - __main__ - INFO - Uploaded source file to https://storage.googleapis.com/bib-identification.appspot.com/andy/dynan_meet_11072023/andymeet3.csv
+2024-11-09 12:49:24,032 - __main__ - INFO - Processing meet: Test optimize
+2024-11-09 12:49:24,042 - __main__ - INFO - Loaded 6 entries from CSV
+2024-11-09 12:49:24,046 - __main__ - INFO - Processed 6 entries for 6 athletes
+2024-11-09 12:49:24,570 - __main__ - INFO - Committed final batch of 6 entries
+2024-11-09 12:49:24,701 - __main__ - INFO - Successfully wrote meet metadata
+2024-11-09 12:49:25,378 - __main__ - INFO - Uploaded source file to https://storage.googleapis.com/bib-identification.appspot.com/test_optimize_11092024/coaches_invite_indoor_2020.csv
+2024-11-09 12:50:19,306 - __main__ - INFO - Processing meet: test opt
+2024-11-09 12:50:19,311 - __main__ - INFO - Loaded 6 entries from CSV
+2024-11-09 12:50:19,314 - __main__ - INFO - Processed 6 entries for 6 athletes
+2024-11-09 12:50:19,770 - __main__ - INFO - Committed final batch of 6 entries
+2024-11-09 12:50:19,901 - __main__ - INFO - Successfully wrote meet metadata
+2024-11-09 12:50:20,233 - __main__ - INFO - Uploaded source file to https://storage.googleapis.com/bib-identification.appspot.com/test_opt_20241109/coaches_invite_indoor_2020.csv

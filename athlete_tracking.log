@@ -1,0 +1,33 @@
+2024-11-09 12:51:14,888 - __main__ - INFO - 
+Processing meets...
+2024-11-09 12:51:15,263 - __main__ - INFO - 
+Processing meet: andymeet3_11072023
+2024-11-09 12:51:15,263 - __main__ - INFO - Processing meet: andymeet3_11072023
+2024-11-09 12:51:15,693 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-09 12:51:15,696 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-09 12:51:15,791 - __main__ - INFO - Successfully processed meet andymeet3_11072023
+2024-11-09 12:51:15,791 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_11092024
+2024-11-09 12:51:15,792 - __main__ - INFO - Processing meet: coachesinviteindoor2020_11092024
+2024-11-09 12:51:16,491 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_11092024
+2024-11-09 12:51:16,492 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20241109
+2024-11-09 12:51:16,492 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20241109
+2024-11-09 12:51:17,037 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20241109
+2024-11-09 12:51:17,037 - __main__ - INFO - Completed all operations
