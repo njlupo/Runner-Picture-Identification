@@ -1,10 +1,12 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Search, Camera, Users, Database, BarChart, Clock } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from './components/ui/card';
 import { Button } from './components/ui/button';
 
-// Rest of the HomePage component remains the same
 const HomePage = () => {
+  const navigate = useNavigate();
+
   const features = [
     {
       icon: <Camera className="h-8 w-8 mb-4 text-blue-500" />,
@@ -125,7 +127,7 @@ const HomePage = () => {
         </div>
       </div>
 
-      {/* Call to Action */}
+      {/* Call to Action with User/Admin Buttons */}
       <div className="bg-blue-500 py-16">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
@@ -135,9 +137,20 @@ const HomePage = () => {
             <p className="mt-4 text-lg text-blue-100">
               Join thousands of race organizers who trust our system
             </p>
-            <div className="mt-8">
-              <Button variant="secondary" className="px-6 py-2">
-                Start Free Trial
+            <div className="mt-8 flex justify-center gap-4">
+              <Button
+                variant="secondary"
+                className="px-6 py-2"
+                onClick={() => navigate('/user')}
+              >
+                User Dashboard
+              </Button>
+              <Button
+                variant="secondary"
+                className="px-6 py-2"
+                onClick={() => navigate('/admin')}
+              >
+                Admin Dashboard
               </Button>
             </div>
           </div>
