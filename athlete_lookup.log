@@ -1,0 +1,72 @@
+2024-11-10 15:17:45,196 - __main__ - INFO - Starting search - First: ryan, Last: msrtin, Team: norwell
+2024-11-10 15:17:45,657 - __main__ - INFO - Found 0 teams
+2024-11-10 15:17:45,657 - __main__ - INFO - Searching specific team: norwell
+2024-11-10 15:17:45,658 - __main__ - INFO - Total athletes found: 0
+2024-11-10 15:18:07,160 - __main__ - INFO - Starting search - First: Ryan, Last: Martin, Team: Norwell
+2024-11-10 15:18:07,260 - __main__ - INFO - Found 0 teams
+2024-11-10 15:18:07,260 - __main__ - INFO - Searching specific team: norwell
+2024-11-10 15:18:07,261 - __main__ - INFO - Total athletes found: 0
+2024-11-10 15:18:18,179 - __main__ - INFO - Starting search - First: , Last: , Team: hko
+2024-11-10 15:18:18,266 - __main__ - INFO - Found 0 teams
+2024-11-10 15:18:18,266 - __main__ - INFO - Searching specific team: hko
+2024-11-10 15:18:18,266 - __main__ - INFO - Total athletes found: 0
+2024-11-10 15:21:00,951 - __main__ - INFO - Available collections in Firestore:
+2024-11-10 15:21:01,404 - __main__ - INFO - Collection: meet_data_collection
+2024-11-10 15:21:01,515 - __main__ - INFO - Sample documents in meet_data_collection:
+2024-11-10 15:21:01,515 - __main__ - INFO - - Document ID: andymeet3_11072023
+2024-11-10 15:21:01,516 - __main__ - INFO -   Data structure: ['meet_info', 'system_info', 'storage', 'stats']
+2024-11-10 15:21:01,516 - __main__ - INFO - - Document ID: coachesinviteindoor2020_11092024
+2024-11-10 15:21:01,516 - __main__ - INFO -   Data structure: ['meet_info', 'system_info', 'storage', 'stats']
+2024-11-10 15:21:01,516 - __main__ - INFO - - Document ID: coachesinviteindoor2020_20241109
+2024-11-10 15:21:01,516 - __main__ - INFO -   Data structure: ['meet_info', 'system_info', 'storage', 'stats']
+2024-11-10 15:21:01,516 - __main__ - INFO - Collection: picture_metadata
+2024-11-10 15:21:01,628 - __main__ - INFO - Sample documents in picture_metadata:
+2024-11-10 15:21:01,628 - __main__ - INFO - - Document ID: test_bibs
+2024-11-10 15:21:01,628 - __main__ - INFO -   Data structure: ['created_at', 'folder_name', 'last_updated', 'processed_images']
+2024-11-10 15:21:01,629 - __main__ - INFO - Collection: teams
+2024-11-10 15:21:01,737 - __main__ - INFO - Sample documents in teams:
+2024-11-10 15:21:14,498 - __main__ - INFO - Starting search - First: Ryan, Last: Martin, Team: Norwell
+2024-11-10 15:21:14,499 - __main__ - INFO - Executing Firestore query...
+2024-11-10 15:21:14,597 - __main__ - ERROR - Error searching for athlete: 400 The query requires an index. You can create it here: https://console.firebase.google.com/v1/r/project/bib-identification/firestore/indexes?create_composite=Cldwcm9qZWN0cy9iaWItaWRlbnRpZmljYXRpb24vZGF0YWJhc2VzLyhkZWZhdWx0KS9jb2xsZWN0aW9uR3JvdXBzL2F0aGxldGVfZGF0YS9pbmRleGVzL18QARoXChN0ZWFtX2luZm8udGVhbV9uYW1lEAEaGwoXcGVyc29uYWxfaW5mby5sYXN0X25hbWUQARoMCghfX25hbWVfXxAB
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_lookup.py", line 91, in search_athlete
+    for athlete in athletes:
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/cloud/firestore_v1/stream_generator.py", line 58, in __next__
+    return self._generator.__next__()
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/cloud/firestore_v1/query.py", line 400, in _make_stream
+    response_iterator, expected_prefix = self._get_stream_iterator(
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/cloud/firestore_v1/query.py", line 250, in _get_stream_iterator
+    response_iterator = self._client._firestore_api.run_query(
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/cloud/firestore_v1/services/firestore/client.py", line 1558, in run_query
+    response = rpc(
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/api_core/gapic_v1/method.py", line 131, in __call__
+    return wrapped_func(*args, **kwargs)
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/api_core/retry/retry_unary.py", line 293, in retry_wrapped_func
+    return retry_target(
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/api_core/retry/retry_unary.py", line 153, in retry_target
+    _retry_error_helper(
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/api_core/retry/retry_base.py", line 212, in _retry_error_helper
+    raise final_exc from source_exc
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/api_core/retry/retry_unary.py", line 144, in retry_target
+    result = target()
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/api_core/timeout.py", line 120, in func_with_timeout
+    return func(*args, **kwargs)
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/google/api_core/grpc_helpers.py", line 174, in error_remapped_callable
+    raise exceptions.from_grpc_error(exc) from exc
+google.api_core.exceptions.FailedPrecondition: 400 The query requires an index. You can create it here: https://console.firebase.google.com/v1/r/project/bib-identification/firestore/indexes?create_composite=Cldwcm9qZWN0cy9iaWItaWRlbnRpZmljYXRpb24vZGF0YWJhc2VzLyhkZWZhdWx0KS9jb2xsZWN0aW9uR3JvdXBzL2F0aGxldGVfZGF0YS9pbmRleGVzL18QARoXChN0ZWFtX2luZm8udGVhbV9uYW1lEAEaGwoXcGVyc29uYWxfaW5mby5sYXN0X25hbWUQARoMCghfX25hbWVfXxAB
+2024-11-10 15:26:03,808 - __main__ - INFO - Starting search - First: Ryan, Last: Martin, Team: Norwell
+2024-11-10 15:26:04,522 - __main__ - INFO - Found 0 teams
+2024-11-10 15:26:04,522 - __main__ - INFO - Filtered to team: norwell
+2024-11-10 15:26:04,522 - __main__ - INFO - Total athletes found: 0
+2024-11-10 15:49:55,124 - __main__ - INFO - Starting search - First: Ryan, Last: Martin, Team: Norwell
+2024-11-10 15:49:55,720 - __main__ - ERROR - Error formatting meet name: unconverted data remains: 4
+2024-11-10 15:51:23,613 - __main__ - INFO - Starting search - First: ryan, Last: martin, Team: norwell
+2024-11-10 15:51:23,711 - __main__ - ERROR - Error formatting meet name: unconverted data remains: 4
+2024-11-10 15:55:05,933 - __main__ - INFO - Starting search - First: ryan, Last: martin, Team: norwell
+2024-11-10 15:55:06,551 - __main__ - ERROR - Error formatting meet name: unconverted data remains: 4
+2024-11-10 16:22:11,109 - __main__ - INFO - Starting search - First: ryan, Last: martin, Team: norwell
+2024-11-10 16:22:11,671 - __main__ - ERROR - Error formatting meet name: unconverted data remains: 4
+2024-11-10 16:23:29,751 - __main__ - INFO - Starting search - First: ryan, Last: martin, Team: norwel
+2024-11-10 16:23:38,863 - __main__ - INFO - Starting search - First: ryan, Last: martin, Team: norwell
+2024-11-10 16:23:38,959 - __main__ - ERROR - Error formatting meet name: unconverted data remains: 4
+2024-11-11 17:42:44,020 - __main__ - INFO - Starting search - First: Ryan, Last: Martin, Team: Norwell

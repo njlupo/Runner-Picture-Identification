@@ -50,13 +50,13 @@ class OptimizedMeetDataHandler:
         self.file_path = input("Enter the file path: ").strip()
         self.file_name = Path(self.file_path).name
         
-        # Set up meet identifiers
+        # Generate meet ID first - this is now our primary identifier
         self.meet_id = self._generate_meet_id()
-        self.picture_folder_name = f"{self.meet_name.lower().replace(' ', '_')}_{self.meet_date}"
-        self.picture_folder_path = f"{self.storage_bucket}/{self.picture_folder_name}"
+        # All folder names and paths now use meet_id
+        self.storage_folder = self.meet_id
+        self.storage_path = f"{self.storage_bucket}/{self.meet_id}"
 
     def setup_logging(self):
-        """Configure logging with proper formatting."""
         logging.basicConfig(
             level=logging.INFO,
             format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
@@ -67,7 +67,6 @@ class OptimizedMeetDataHandler:
         )
 
     def _load_config(self):
-        """Load configuration from environment variables."""
         load_dotenv()
         self.project_id = os.getenv('FIREBASE_PROJECT_ID')
         self.storage_bucket = os.getenv('FIREBASE_STORAGE_BUCKET')
@@ -75,7 +74,6 @@ class OptimizedMeetDataHandler:
             raise ValueError("Missing required environment variables")
 
     def _initialize_firebase(self):
-        """Initialize Firebase with error handling."""
         try:
             firebase_admin.get_app()
         except ValueError:
@@ -92,14 +90,14 @@ class OptimizedMeetDataHandler:
         self.bucket = storage.bucket()
 
     def _generate_meet_id(self) -> str:
-        """Generate a consistent meet ID."""
+        """Generate a consistent meet ID that will be used for all references."""
         base_name = Path(self.file_path).stem.lower()
+        base_name = base_name.replace('meet', '').replace('entries', '').replace('results', '')
         base_name = ''.join(e for e in base_name if e.isalnum())
         return f"{base_name}_{self.meet_date}"
 
     @staticmethod
     def _safe_convert(value: Any) -> Any:
-        """Safely convert pandas/numpy types to native Python types."""
         if pd.isna(value):
             return None
         if isinstance(value, (np.integer, pd.Int64Dtype)):
@@ -113,7 +111,6 @@ class OptimizedMeetDataHandler:
         return str(value) if value is not None else None
 
     def _process_time(self, time_str: str) -> Optional[float]:
-        """Convert time string to seconds with validation."""
         try:
             if pd.isna(time_str):
                 return None
@@ -125,14 +122,13 @@ class OptimizedMeetDataHandler:
             return None
 
     def _format_entry_data(self, row: pd.Series) -> Dict[str, Any]:
-        """Format a single entry with complete data."""
         try:
             return {
                 'meet_info': {
                     'meet_id': self.meet_id,
                     'meet_date': self.meet_date,
                     'name': self.meet_name,
-                    'picture_folder': self.picture_folder_name
+                    'storage_folder': self.storage_folder
                 },
                 'athlete': {
                     'id': self._safe_convert(row['ANetAthleteId']),
@@ -174,7 +170,8 @@ class OptimizedMeetDataHandler:
                 'system_info': {
                     'created_at': datetime.now().isoformat(),
                     'updated_at': datetime.now().isoformat(),
-                    'source_file': self.file_name
+                    'source_file': self.file_name,
+                    'storage_path': f"{self.storage_folder}/{self.file_name}"
                 }
             }
         except Exception as e:
@@ -182,22 +179,17 @@ class OptimizedMeetDataHandler:
             raise
 
     def _update_stats(self, stats: MeetStats, entry: Dict) -> None:
-        """Update meet statistics from entry data."""
         team_code = entry['team']['code']
-        
-        # Update team stats
         team_stats = stats.team_stats[team_code]
         team_stats['entry_count'] += 1
         team_stats['divisions'].add(entry['event']['division'])
         team_stats['events'].add(entry['event']['distance'])
         
-        # Update global stats
         stats.total_entries += 1
         stats.divisions.add(entry['event']['division'])
         stats.events.add(entry['event']['distance'])
 
     def _process_entries(self, df: pd.DataFrame) -> Tuple[List[Dict], MeetStats]:
-        """Process all entries and collect statistics."""
         stats = MeetStats()
         entries = []
         seen_athletes = set()
@@ -208,13 +200,11 @@ class OptimizedMeetDataHandler:
                 entry = self._format_entry_data(row)
                 entries.append(entry)
                 
-                # Track unique athletes
                 athlete_id = entry['athlete']['id']
                 if athlete_id not in seen_athletes:
                     seen_athletes.add(athlete_id)
                     stats.total_athletes += 1
                 
-                # Track unique teams
                 team_code = entry['team']['code']
                 if team_code not in seen_teams:
                     seen_teams.add(team_code)
@@ -229,13 +219,11 @@ class OptimizedMeetDataHandler:
             raise
 
     def _batch_write_entries(self, entries: List[Dict]) -> None:
-        """Write entries in efficient batches."""
         batch = self.db.batch()
         count = 0
         
         try:
             for entry in entries:
-                # Create a unique ID for each entry
                 entry_id = f"{entry['athlete']['id']}_{entry['event']['division_id']}"
                 
                 entry_ref = self.db.collection('meet_data_collection')\
@@ -261,13 +249,13 @@ class OptimizedMeetDataHandler:
             raise
 
     def _write_meet_metadata(self, stats: MeetStats) -> None:
-        """Write meet metadata."""
         try:
             metadata = {
                 'meet_info': {
                     'name': self.meet_name,
                     'date': self.meet_date,
-                    'id': self.meet_id
+                    'id': self.meet_id,
+                    'storage_folder': self.storage_folder
                 },
                 'stats': {
                     'total_entries': stats.total_entries,
@@ -285,8 +273,8 @@ class OptimizedMeetDataHandler:
                     }
                 },
                 'storage': {
-                    'picture_folder_name': self.picture_folder_name,
-                    'picture_folder_path': self.picture_folder_path,
+                    'folder_name': self.storage_folder,
+                    'folder_path': self.storage_path,
                     'source_file': self.file_name
                 },
                 'system_info': {
@@ -299,16 +287,15 @@ class OptimizedMeetDataHandler:
                 .document(self.meet_id)\
                 .set(metadata)
                 
-            self.logger.info("Successfully wrote meet metadata")
+            self.logger.info(f"Successfully wrote meet metadata with ID: {self.meet_id}")
             
         except Exception as e:
             self.logger.error(f"Error writing meet metadata: {str(e)}", exc_info=True)
             raise
 
     def upload_source_file(self) -> str:
-        """Upload the source file to Firebase Storage."""
         try:
-            blob = self.bucket.blob(f"{self.picture_folder_name}/{self.file_name}")
+            blob = self.bucket.blob(f"{self.storage_folder}/{self.file_name}")
             blob.upload_from_filename(self.file_path)
             self.logger.info(f"Uploaded source file to {blob.public_url}")
             return blob.public_url
@@ -318,25 +305,17 @@ class OptimizedMeetDataHandler:
             raise
 
     def process_meet(self) -> str:
-        """Process meet data with optimized data structure."""
         try:
             self.logger.info(f"Processing meet: {self.meet_name}")
             
-            # Read CSV file
             df = pd.read_csv(self.file_path)
             self.logger.info(f"Loaded {len(df)} entries from CSV")
             
-            # Process entries and collect statistics
             entries, stats = self._process_entries(df)
             self.logger.info(f"Processed {stats.total_entries} entries for {stats.total_athletes} athletes")
             
-            # Write data in batches
             self._batch_write_entries(entries)
-            
-            # Write meet metadata
             self._write_meet_metadata(stats)
-            
-            # Upload source file
             source_url = self.upload_source_file()
             
             return self.meet_id
@@ -351,7 +330,7 @@ def main():
         meet_id = handler.process_meet()
         print(f"\nProcessing completed successfully!")
         print(f"Meet ID: {meet_id}")
-        print(f"Picture folder: {handler.picture_folder_name}")
+        print(f"Storage folder: {handler.storage_folder}")
     except Exception as e:
         logging.error(f"Failed to process meet: {str(e)}", exc_info=True)
         print("\nFailed to process meet. Check logs for details.")

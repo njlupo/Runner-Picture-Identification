@@ -1,14 +1,14 @@
 # athlete_tracking_handler.py
 import os
 import firebase_admin
-from firebase_admin import credentials, firestore
+from firebase_admin import credentials, firestore, storage  # Changed this line
 from datetime import datetime
 from typing import Dict, List, Optional, Set, Tuple
 from dataclasses import dataclass
 import logging
 from pathlib import Path
 from dotenv import load_dotenv
-from cachetools import TTLCache, LRUCache
+from cachetools import TTLCache
 from collections import defaultdict
 
 @dataclass
@@ -34,6 +34,7 @@ class TeamBasedAthleteTrackingHandler:
         # Initialize Firebase
         self.initialize_firebase()
         
+        self.bucket = storage.bucket()
         # Initialize caches
         self.meet_cache = TTLCache(maxsize=100, ttl=3600)  # 1 hour cache
         self.athlete_cache = TTLCache(maxsize=1000, ttl=300)  # 5 min cache
@@ -53,92 +54,90 @@ class TeamBasedAthleteTrackingHandler:
         try:
             if not firebase_admin._apps:
                 load_dotenv()
+                
+                # Get Firebase configurations with storage bucket
+                project_id = os.getenv('FIREBASE_PROJECT_ID')
+                storage_bucket = os.getenv('FIREBASE_STORAGE_BUCKET')
+                
+                if not all([project_id, storage_bucket]):
+                    raise ValueError("Missing required environment variables")
+                
                 cred = credentials.Certificate("bib-identification-firebase-adminsdk-uphui-70219c093a.json")
                 firebase_admin.initialize_app(cred, {
-                    'projectId': os.getenv('FIREBASE_PROJECT_ID')
+                    'projectId': project_id,
+                    'storageBucket': storage_bucket  # Add this line
                 })
+            
             self.db = firestore.client()
+            self.bucket = storage.bucket()
+            
         except Exception as e:
             self.logger.error(f"Firebase initialization error: {str(e)}", exc_info=True)
             raise
-
     def batch_get_photos(self, bib_meet_pairs: List[Tuple[str, str]]) -> Dict[str, List[Dict]]:
         """Efficiently get photos for multiple bib numbers and meets."""
         results = {}
-        uncached_pairs = []
-        
-        # Check cache first
-        for bib_number, meet_id in bib_meet_pairs:
-            cache_key = f"photos:{bib_number}:{meet_id}"
-            if cache_key in self.photo_cache:
-                results[f"{bib_number}_{meet_id}"] = self.photo_cache[cache_key]
-            else:
-                uncached_pairs.append((bib_number, meet_id))
-        
-        if not uncached_pairs:
-            return results
-            
         try:
             # Group by meet for efficient querying
             meet_groups = {}
-            for bib_number, meet_id in uncached_pairs:
+            for bib_number, meet_id in bib_meet_pairs:
                 if meet_id not in meet_groups:
                     meet_groups[meet_id] = set()
                 meet_groups[meet_id].add(bib_number)
             
-            # Query each meet's photos efficiently
+            # Process each meet's photos
             for meet_id, bib_numbers in meet_groups.items():
-                photos_query = (self.db.collection('picture_metadata')
-                              .document(meet_id)
-                              .collection('images')
-                              .where('detections.bib_number', 'in', list(bib_numbers))
-                              .stream())
+                self.logger.info(f"Processing meet {meet_id} for bib numbers: {bib_numbers}")
                 
-                # Process and cache results
-                for doc in photos_query:
-                    photo_data = doc.to_dict()
-                    for detection in photo_data.get('detections', []):
+                # Get all images for this meet
+                photos_ref = self.db.collection('picture_metadata').document(meet_id).collection('images')
+                photos = photos_ref.stream()
+                
+                for photo_doc in photos:
+                    photo_data = photo_doc.to_dict()
+                    detections = photo_data.get('detections', [])
+                    
+                    # Check each detection in the array
+                    for detection in detections:
                         bib_number = str(detection.get('bib_number', ''))
                         if bib_number in bib_numbers:
                             key = f"{bib_number}_{meet_id}"
                             if key not in results:
                                 results[key] = []
                             
-                            photo_info = {
-                                'photo_id': doc.id,
-                                'storage_path': photo_data.get('storage_path', ''),
-                                'confidence': detection.get('confidence', 0),
-                                'detected_at': photo_data.get('detected_at', ''),
-                                'meet_photo': True
-                            }
-                            results[key].append(photo_info)
-                            
-                            # Cache the results
-                            cache_key = f"photos:{bib_number}:{meet_id}"
-                            self.photo_cache[cache_key] = results[key]
-            
+                            storage_path = photo_data.get('storage_path')
+                            if storage_path:
+                                try:
+                                    blob = self.bucket.get_blob(storage_path)
+                                    if blob:
+                                        try:
+                                            blob.make_public()
+                                        except Exception as e:
+                                            self.logger.warning(f"Could not make blob public: {str(e)}")
+                                        
+                                        photo_info = {
+                                            'photo_id': photo_doc.id,
+                                            'storage_path': storage_path,
+                                            'public_url': blob.public_url if hasattr(blob, 'public_url') else None,
+                                            'confidence': detection.get('confidence', 0),
+                                            'detected_at': photo_data.get('detected_at', ''),
+                                            'meet_photo': True,
+                                            'meet_id': meet_id,
+                                            'bib_number': bib_number,
+                                            'image_name': photo_data.get('image_name')
+                                        }
+                                        results[key].append(photo_info)
+                                        self.logger.info(f"Added photo for bib {bib_number}: {photo_info}")
+                                except Exception as e:
+                                    self.logger.error(f"Error processing storage path {storage_path}: {str(e)}")
+                    
+                self.logger.info(f"Found photos for meet {meet_id}: {results}")
+                
             return results
             
         except Exception as e:
             self.logger.error(f"Error batch getting photos: {str(e)}", exc_info=True)
             return results
-
-    def batch_process_athletes(self, entries: List[Dict], meet_id: str) -> None:
-        """Process multiple athletes in batch."""
-        try:
-            # Group entries by team
-            team_entries = defaultdict(list)
-            for entry in entries:
-                team_name = self.sanitize_team_name(entry['team']['name'])
-                team_entries[team_name].append(entry)
-            
-            # Process each team's entries
-            for team_name, team_entries_list in team_entries.items():
-                self._process_team_entries(team_name, team_entries_list, meet_id)
-                
-        except Exception as e:
-            self.logger.error(f"Error in batch processing: {str(e)}", exc_info=True)
-
     def _process_team_entries(self, team_name: str, entries: List[Dict], meet_id: str) -> None:
         """Process all entries for a team efficiently."""
         try:
@@ -215,6 +214,104 @@ class TeamBasedAthleteTrackingHandler:
         except Exception as e:
             self.logger.error(f"Error processing team entries: {str(e)}", exc_info=True)
 
+    def process_all_untracked_meets(self) -> None:
+        """Process all untracked meets efficiently."""
+        try:
+            # Get all meets from meet_data_collection
+            meets = list(self.db.collection('meet_data_collection').stream())
+            
+            if not meets:
+                self.logger.info("No meets found in meet_data_collection")
+                return
+            
+            total_meets = len(meets)
+            self.logger.info(f"Found {total_meets} meets to process")
+            
+            for index, meet in enumerate(meets, 1):
+                meet_id = meet.id
+                self.logger.info(f"\nProcessing meet {index}/{total_meets}: {meet_id}")
+                
+                try:
+                    # Process the meet's entries
+                    if self.process_meet_entries(meet_id):
+                        self.logger.info(f"Successfully processed meet {meet_id}")
+                    else:
+                        self.logger.warning(f"No entries found for meet {meet_id}")
+                        
+                except Exception as e:
+                    self.logger.error(f"Error processing meet {meet_id}: {str(e)}", exc_info=True)
+                    continue
+            
+        except Exception as e:
+            self.logger.error(f"Error processing meets: {str(e)}", exc_info=True)
+            raise
+
+    def process_meet_entries(self, meet_id: str) -> bool:
+        """Process meet entries efficiently."""
+        try:
+            self.logger.info(f"Processing meet: {meet_id}")
+            
+            # Get all entries
+            entries = list(self.db.collection('meet_data_collection')
+                             .document(meet_id)
+                             .collection('entries')
+                             .stream())
+            
+            if not entries:
+                self.logger.info(f"No entries found for meet {meet_id}")
+                return False
+            
+            # Convert to list of dicts and process in batches
+            entries_data = [entry.to_dict() for entry in entries]
+            for i in range(0, len(entries_data), self.BATCH_SIZE):
+                batch = entries_data[i:i + self.BATCH_SIZE]
+                self.batch_process_athletes(batch, meet_id)
+            
+            return True
+            
+        except Exception as e:
+            self.logger.error(f"Error processing meet entries: {str(e)}", exc_info=True)
+            return False
+    def batch_process_athletes(self, entries: List[Dict], meet_id: str) -> None:
+        """Process multiple athletes in batch."""
+        try:
+            # Debug logging
+            self.logger.info(f"Processing {len(entries)} entries for meet {meet_id}")
+            
+            # Group entries by team
+            team_entries = defaultdict(list)
+            for entry in entries:
+                team_name = self.sanitize_team_name(entry.get('team', {}).get('name', 'unknown'))
+                team_entries[team_name].append(entry)
+            
+            # Debug logging
+            self.logger.info(f"Grouped entries into {len(team_entries)} teams")
+            
+            # Process each team's entries
+            for team_name, team_entries_list in team_entries.items():
+                self.logger.info(f"Processing {len(team_entries_list)} entries for team {team_name}")
+                self._process_team_entries(team_name, team_entries_list, meet_id)
+                
+        except Exception as e:
+            self.logger.error(f"Error in batch processing: {str(e)}", exc_info=True)
+
+    def generate_athlete_doc_id(self, athlete_data: Dict) -> str:
+        first_name = athlete_data['athlete']['first_name'].lower().strip()
+        last_name = athlete_data['athlete']['last_name'].lower().strip()
+        team_name = athlete_data['team']['name'].lower().strip()
+        return ''.join(c if c.isalnum() or c == '_' else '_' for c in f"{first_name}_{last_name}_{team_name}")
+
+    def generate_athlete_key(self, athlete_data: Dict) -> str:
+        first_name = athlete_data['athlete']['first_name'].lower().strip()
+        last_name = athlete_data['athlete']['last_name'].lower().strip()
+        team_name = athlete_data['team']['name'].lower().strip()
+        birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+        return f"{first_name}_{last_name}_{team_name}_{birthdate}"
+
+    def sanitize_team_name(self, team_name: str) -> str:
+        sanitized = ''.join(c if c.isalnum() or c in ['-', '_'] else '_' for c in team_name.lower().strip())
+        return sanitized or 'unknown_team'
+
     def _update_athlete_in_batch(self, batch, doc, entry_data: Dict, 
                                meet_id: str, photos: List[Dict]) -> None:
         """Update existing athlete document in batch."""
@@ -230,7 +327,7 @@ class TeamBasedAthleteTrackingHandler:
             entry_exists = False
             for entry in entries:
                 if (entry.get('bib_number') == bib_number and 
-                    entry.get('meetID') == meet_id):
+                    entry.get('meet_id') == meet_id):
                     entry['photos'] = photos
                     entry_exists = True
                     break
@@ -238,7 +335,7 @@ class TeamBasedAthleteTrackingHandler:
             if not entry_exists:
                 entries.append({
                     'bib_number': bib_number,
-                    'meetID': meet_id,
+                    'meet_id': meet_id,
                     'meet_ref': meet_ref,
                     'photos': photos
                 })
@@ -276,7 +373,7 @@ class TeamBasedAthleteTrackingHandler:
                 'competition_history': {
                     'entries': [{
                         'bib_number': entry_data['athlete']['competition_number'],
-                        'meetID': meet_id,
+                        'meet_id': meet_id,
                         'meet_ref': self.db.collection('meet_data_collection').document(meet_id),
                         'photos': photos
                     }]
@@ -295,80 +392,15 @@ class TeamBasedAthleteTrackingHandler:
         except Exception as e:
             self.logger.error(f"Error creating athlete in batch: {str(e)}", exc_info=True)
 
-    def process_meet_entries(self, meet_id: str) -> bool:
-        """Process meet entries efficiently."""
-        try:
-            self.logger.info(f"Processing meet: {meet_id}")
-            
-            # Get all entries
-            entries = list(self.db.collection('meet_data_collection')
-                             .document(meet_id)
-                             .collection('entries')
-                             .stream())
-            
-            if not entries:
-                self.logger.info(f"No entries found for meet {meet_id}")
-                return False
-            
-            # Convert to list of dicts and process in batches
-            entries_data = [entry.to_dict() for entry in entries]
-            for i in range(0, len(entries_data), self.BATCH_SIZE):
-                batch = entries_data[i:i + self.BATCH_SIZE]
-                self.batch_process_athletes(batch, meet_id)
-            
-            return True
-            
-        except Exception as e:
-            self.logger.error(f"Error processing meet entries: {str(e)}", exc_info=True)
-            return False
-
-    def process_all_untracked_meets(self) -> None:
-        """Process all untracked meets efficiently."""
-        try:
-            meets = list(self.db.collection('meet_data_collection').stream())
-            
-            if not meets:
-                self.logger.info("No meets found in meet_data_collection")
-                return
-            
-            for meet in meets:
-                meet_id = meet.id
-                self.logger.info(f"\nProcessing meet: {meet_id}")
-                
-                if self.process_meet_entries(meet_id):
-                    self.logger.info(f"Successfully processed meet {meet_id}")
-                else:
-                    self.logger.warning(f"Failed to process meet {meet_id}")
-                
-        except Exception as e:
-            self.logger.error(f"Error processing meets: {str(e)}", exc_info=True)
-
-    # Helper methods (unchanged)
-    def generate_athlete_doc_id(self, athlete_data: Dict) -> str:
-        first_name = athlete_data['athlete']['first_name'].lower().strip()
-        last_name = athlete_data['athlete']['last_name'].lower().strip()
-        team_name = athlete_data['team']['name'].lower().strip()
-        return ''.join(c if c.isalnum() or c == '_' else '_' for c in f"{first_name}_{last_name}_{team_name}")
-
-    def generate_athlete_key(self, athlete_data: Dict) -> str:
-        first_name = athlete_data['athlete']['first_name'].lower().strip()
-        last_name = athlete_data['athlete']['last_name'].lower().strip()
-        team_name = athlete_data['team']['name'].lower().strip()
-        birthdate = athlete_data['athlete'].get('birthdate', '').strip()
-        return f"{first_name}_{last_name}_{team_name}_{birthdate}"
-
-    def sanitize_team_name(self, team_name: str) -> str:
-        sanitized = ''.join(c if c.isalnum() or c in ['-', '_'] else '_' for c in team_name.lower().strip())
-        return sanitized or 'unknown_team'
-
 def main():
     try:
         handler = TeamBasedAthleteTrackingHandler()
-        handler.logger.info("\nProcessing meets...")
+        handler.logger.info("\nStarting athlete tracking process...")
         handler.process_all_untracked_meets()
-        handler.logger.info("Completed all operations")
+        handler.logger.info("Successfully completed all operations")
     except Exception as e:
         logging.error(f"Error in main: {str(e)}", exc_info=True)
+        print("\nFailed to process meets. Check logs for details.")
 
 if __name__ == "__main__":
     main()

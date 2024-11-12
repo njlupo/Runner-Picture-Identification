@@ -1,11 +1,10 @@
-# athlete_lookup.py
 import os
 import firebase_admin
 from firebase_admin import credentials, firestore, storage
 from dotenv import load_dotenv
 from datetime import datetime
 from typing import Dict, List, Optional, Set
-from cachetools import TTLCache, LRUCache
+from cachetools import TTLCache
 import logging
 from pathlib import Path
 
@@ -16,7 +15,7 @@ class AthletePhotoLookup:
         self.setup_logging()
         
         # Initialize caches
-        self.meet_cache = TTLCache(maxsize=100, ttl=3600)  # 1 hour cache for meet data
+        self.team_cache = TTLCache(maxsize=100, ttl=3600)  # 1 hour cache for team data
         self.photo_url_cache = TTLCache(maxsize=1000, ttl=1800)  # 30 min cache for photo URLs
         self.athlete_cache = TTLCache(maxsize=500, ttl=300)  # 5 min cache for athlete searches
         
@@ -62,79 +61,54 @@ class AthletePhotoLookup:
             self.logger.error(f"Error generating URL for {storage_path}: {str(e)}")
             return None
 
-    def get_meet_data(self, meet_ref) -> Optional[Dict]:
-        """Get cached or fetch meet data."""
-        meet_id = meet_ref.id
-        if meet_id in self.meet_cache:
-            return self.meet_cache[meet_id]
-            
-        try:
-            meet_doc = meet_ref.get()
-            if meet_doc.exists:
-                meet_data = {
-                    'id': meet_id,
-                    'name': self.format_meet_name(meet_id),
-                    'data': meet_doc.to_dict()
-                }
-                self.meet_cache[meet_id] = meet_data
-                return meet_data
-            return None
-        except Exception as e:
-            self.logger.error(f"Error fetching meet {meet_id}: {str(e)}")
-            return None
+    def sanitize_team_name(self, team_name: str) -> str:
+        """Sanitize team name for Firestore document ID."""
+        sanitized = ''.join(c if c.isalnum() or c in ['-', '_'] else '_' for c in team_name.lower().strip())
+        return sanitized or 'unknown_team'
 
-    def format_meet_name(self, meet_id: str) -> str:
-        """Format meet ID into readable name and date."""
-        try:
-            parts = meet_id.split('_')
-            
-            if len(parts) >= 2:
-                meet_name = ' '.join(parts[:-1]).title()
-                date_str = parts[-1]
-                
-                if len(date_str) == 8 and date_str.isdigit():
-                    date = datetime.strptime(date_str, '%Y%m%d')
-                    formatted_date = date.strftime('%-m-%-d-%Y')
-                    return f"{meet_name}\n{formatted_date}"
-                return f"{meet_name}\n{date_str}"
-            return meet_id.replace('_', ' ').title()
-                
-        except Exception as e:
-            self.logger.error(f"Error formatting meet name: {str(e)}")
-            return meet_id
+    def generate_athlete_doc_id(self, first_name: str, last_name: str, team_name: str) -> str:
+        """Generate athlete document ID matching the tracking handler format."""
+        first_name = first_name.lower().strip()
+        last_name = last_name.lower().strip()
+        team_name = team_name.lower().strip()
+        return ''.join(c if c.isalnum() or c == '_' else '_' for c in f"{first_name}_{last_name}_{team_name}")
 
     def search_athlete(self, first_name: Optional[str] = None, 
                       last_name: Optional[str] = None, 
                       team_name: Optional[str] = None) -> List[Dict]:
-        """Efficient athlete search with caching."""
+        """Search for athletes using the tracking handler structure."""
         try:
+            self.logger.info(f"Starting search - First: {first_name}, Last: {last_name}, Team: {team_name}")
+            
             # Create cache key
             cache_key = f"search:{first_name or ''}:{last_name or ''}:{team_name or ''}"
             if cache_key in self.athlete_cache:
                 return self.athlete_cache[cache_key]
 
-            # Build query
-            query = self.db.collection('athlete_data')
-            if last_name:  # Use last name for initial filtering if available
-                query = query.where('personal_info.last_name', '>=', last_name.lower())\
-                           .where('personal_info.last_name', '<=', last_name.lower() + '\uf8ff')
-
-            athletes = query.stream()
             results = []
             
-            # Process athletes
-            for athlete in athletes:
-                athlete_data = athlete.to_dict()
-                
-                # Apply filters
-                if not self._matches_criteria(athlete_data, first_name, last_name, team_name):
-                    continue
-                
-                athlete_info = self._process_athlete_data(athlete_data)
-                if athlete_info:
-                    results.append(athlete_info)
+            # If team name is provided, only search that team
+            if team_name:
+                sanitized_team = self.sanitize_team_name(team_name)
+                if first_name and last_name:
+                    # If we have full name and team, we can directly access the document
+                    doc_id = self.generate_athlete_doc_id(first_name, last_name, team_name)
+                    athlete_ref = self.db.collection('teams').document(sanitized_team)\
+                                    .collection('athletes').document(doc_id)
+                    athlete_doc = athlete_ref.get()
+                    if athlete_doc.exists:
+                        athlete_info = self._process_athlete_data(athlete_doc.to_dict())
+                        if athlete_info:
+                            results.append(athlete_info)
+                else:
+                    # Search within the team
+                    results.extend(self._search_team(sanitized_team, first_name, last_name))
+            else:
+                # Search all teams
+                teams_ref = self.db.collection('teams')
+                for team in teams_ref.stream():
+                    results.extend(self._search_team(team.id, first_name, last_name))
 
-            # Cache results
             self.athlete_cache[cache_key] = results
             return results
             
@@ -142,25 +116,44 @@ class AthletePhotoLookup:
             self.logger.error(f"Error searching for athlete: {str(e)}", exc_info=True)
             return []
 
-    def _matches_criteria(self, athlete_data: Dict, 
-                         first_name: Optional[str], 
-                         last_name: Optional[str], 
-                         team_name: Optional[str]) -> bool:
-        """Check if athlete matches search criteria."""
-        personal_info = athlete_data.get('personal_info', {})
-        team_info = athlete_data.get('team_info', {})
-        
-        if first_name and first_name.lower() not in personal_info.get('first_name', '').lower():
-            return False
-        if last_name and last_name.lower() not in personal_info.get('last_name', '').lower():
-            return False
-        if team_name and team_name.lower() not in team_info.get('team_name', '').lower():
-            return False
-        
-        return True
+    def _search_team(self, team_id: str, first_name: Optional[str], last_name: Optional[str]) -> List[Dict]:
+        """Search for athletes within a team."""
+        try:
+            athletes_ref = self.db.collection('teams').document(team_id).collection('athletes')
+            
+            # Build query
+            query = athletes_ref
+            if last_name:
+                query = query.where(filter=firestore.FieldFilter(
+                    'personal_info.last_name', '>=', last_name.lower()
+                )).where(filter=firestore.FieldFilter(
+                    'personal_info.last_name', '<=', last_name.lower() + '\uf8ff'
+                ))
+
+            athletes = query.stream()
+            results = []
+            
+            for athlete in athletes:
+                athlete_data = athlete.to_dict()
+                
+                # Apply first name filter if provided
+                if first_name:
+                    athlete_first_name = athlete_data.get('personal_info', {}).get('first_name', '').lower()
+                    if first_name.lower() not in athlete_first_name:
+                        continue
+                
+                athlete_info = self._process_athlete_data(athlete_data)
+                if athlete_info:
+                    results.append(athlete_info)
+                    
+            return results
+            
+        except Exception as e:
+            self.logger.error(f"Error searching team {team_id}: {str(e)}")
+            return []
 
     def _process_athlete_data(self, athlete_data: Dict) -> Optional[Dict]:
-        """Process athlete data with efficient photo handling."""
+        """Process athlete data based on the tracking handler structure."""
         try:
             athlete_info = {
                 'personal_info': athlete_data.get('personal_info', {}),
@@ -168,37 +161,20 @@ class AthletePhotoLookup:
                 'meets': []
             }
             
-            # Get competition history
-            entries = athlete_data.get('competition_history', {}).get('entries', [])
-            meet_refs = {entry['meet_ref'] for entry in entries if 'meet_ref' in entry}
+            # Process competition history
+            competition_history = athlete_data.get('competition_history', {})
+            entries = competition_history.get('entries', [])
             
-            # Batch get meet data
-            meet_data = {}
-            for refs in [list(meet_refs)[i:i+10] for i in range(0, len(meet_refs), 10)]:
-                docs = self.db.get_all(refs)
-                for doc in docs:
-                    if doc.exists:
-                        meet_data[doc.id] = {
-                            'id': doc.id,
-                            'name': self.format_meet_name(doc.id)
-                        }
-            
-            # Process entries
             for entry in entries:
-                meet_ref = entry.get('meet_ref')
-                if not meet_ref or meet_ref.id not in meet_data:
-                    continue
-                    
                 meet_info = {
-                    'meet_id': meet_ref.id,
-                    'meet_name': meet_data[meet_ref.id]['name'],
+                    'meet_id': entry.get('meetID', ''),
+                    'meet_name': self.format_meet_name(entry.get('meetID', '')),
                     'bib_number': entry.get('bib_number', 'Unknown'),
                     'photos': []
                 }
                 
                 # Process photos
-                photos = entry.get('photos', [])
-                for photo in photos:
+                for photo in entry.get('photos', []):
                     storage_path = photo.get('storage_path')
                     if storage_path:
                         url = self.get_cached_url(storage_path)
@@ -216,6 +192,30 @@ class AthletePhotoLookup:
         except Exception as e:
             self.logger.error(f"Error processing athlete data: {str(e)}")
             return None
+
+    def format_meet_name(self, meet_id: str) -> str:
+        """Format meet ID into readable name and date."""
+        try:
+            if not meet_id:
+                return "Unknown Meet"
+                
+            parts = meet_id.split('_')
+            
+            if len(parts) >= 2:
+                meet_name = ' '.join(parts[:-1]).title()
+                date_str = parts[-1]
+                
+                if len(date_str) == 8 and date_str.isdigit():
+                    date = datetime.strptime(date_str, '%Y%m%d')
+                    formatted_date = date.strftime('%-m-%-d-%Y')
+                    return f"{meet_name}\n{formatted_date}"
+                return f"{meet_name}\n{date_str}"
+                
+            return meet_id.replace('_', ' ').title()
+                
+        except Exception as e:
+            self.logger.error(f"Error formatting meet name: {str(e)}")
+            return meet_id
 
     def print_athlete_results(self, results: List[Dict]) -> None:
         """Print formatted athlete search results."""
@@ -235,16 +235,17 @@ class AthletePhotoLookup:
             print(f"Team: {team_info.get('team_name')} "
                   f"({team_info.get('team_city')}, {team_info.get('team_state')})")
             
-            print("\nCompetition History:")
-            print("-" * 40)
-            
-            for meet in athlete['meets']:
-                print(f"\nMeet: {meet['meet_name']}")
-                print(f"Bib Number: {meet['bib_number']}")
-                print(f"Photos: {len(meet['photos'])}")
+            if athlete['meets']:
+                print("\nCompetition History:")
+                print("-" * 40)
                 
-                for j, photo in enumerate(meet['photos'], 1):
-                    print(f"  {j}. Confidence: {photo['confidence']:.2f}")
+                for meet in athlete['meets']:
+                    print(f"\nMeet: {meet['meet_name']}")
+                    print(f"Bib Number: {meet['bib_number']}")
+                    print(f"Photos: {len(meet['photos'])}")
+                    
+                    for j, photo in enumerate(meet['photos'], 1):
+                        print(f"  {j}. Confidence: {photo['confidence']:.2f}")
 
 def main():
     lookup = AthletePhotoLookup()
