@@ -34,3 +34,15 @@
 2024-11-11 16:43:17,172 - __main__ - INFO - Committed final batch of 6 entries
 2024-11-11 16:43:17,295 - __main__ - INFO - Successfully wrote meet metadata with ID: coachesinviteindoor2020_2020101
 2024-11-11 16:43:17,669 - __main__ - INFO - Uploaded source file to https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/coaches_invite_indoor_2020.csv
+2024-11-12 12:15:23,238 - __main__ - INFO - Processing meet: andy_DYNAN_TEST%%%^**@
+2024-11-12 12:15:23,262 - __main__ - INFO - Loaded 2 entries from CSV
+2024-11-12 12:15:23,266 - __main__ - INFO - Processed 2 entries for 2 athletes
+2024-11-12 12:15:23,754 - __main__ - INFO - Committed final batch of 2 entries
+2024-11-12 12:15:23,892 - __main__ - INFO - Successfully wrote meet metadata with ID: andy_20241112
+2024-11-12 12:15:24,328 - __main__ - INFO - Uploaded source file to https://storage.googleapis.com/bib-identification.appspot.com/andy_20241112/andy_meet.csv
+2024-11-12 12:32:07,158 - __main__ - INFO - Processing meet: andy_DYNAN**(()*&*()
+2024-11-12 12:32:07,182 - __main__ - INFO - Loaded 2 entries from CSV
+2024-11-12 12:32:07,185 - __main__ - INFO - Processed 2 entries for 2 athletes
+2024-11-12 12:32:07,626 - __main__ - INFO - Committed final batch of 2 entries
+2024-11-12 12:32:07,751 - __main__ - INFO - Successfully wrote meet metadata with ID: andy_DYNAN**(()*&*()_20241112
+2024-11-12 12:32:08,124 - __main__ - INFO - Uploaded source file to https://storage.googleapis.com/bib-identification.appspot.com/andy_DYNAN%2A%2A%28%28%29%2A%26%2A%28%29_20241112/andy_meet.csv

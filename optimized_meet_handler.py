@@ -91,9 +91,10 @@ class OptimizedMeetDataHandler:
 
     def _generate_meet_id(self) -> str:
         """Generate a consistent meet ID that will be used for all references."""
-        base_name = Path(self.file_path).stem.lower()
-        base_name = base_name.replace('meet', '').replace('entries', '').replace('results', '')
-        base_name = ''.join(e for e in base_name if e.isalnum())
+        # base_name = Path(self.file_path).stem.lower()
+        # base_name = base_name.replace('meet', '').replace('entries', '').replace('results', '')
+        # base_name = ''.join(e for e in base_name if e.isalnum())
+        base_name = self.meet_name
         return f"{base_name}_{self.meet_date}"
 
     @staticmethod

@@ -301,12 +301,26 @@ class TeamBasedAthleteTrackingHandler:
         team_name = athlete_data['team']['name'].lower().strip()
         return ''.join(c if c.isalnum() or c == '_' else '_' for c in f"{first_name}_{last_name}_{team_name}")
 
+    # def generate_athlete_key(self, athlete_data: Dict) -> str:
+    #     first_name = athlete_data['athlete']['first_name'].lower().strip()
+    #     last_name = athlete_data['athlete']['last_name'].lower().strip()
+    #     team_name = athlete_data['team']['name'].lower().strip()
+    #     birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+    #     return f"{first_name}_{last_name}_{team_name}_{birthdate}"
+
     def generate_athlete_key(self, athlete_data: Dict) -> str:
-        first_name = athlete_data['athlete']['first_name'].lower().strip()
-        last_name = athlete_data['athlete']['last_name'].lower().strip()
-        team_name = athlete_data['team']['name'].lower().strip()
-        birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+    # Safely get nested values with .get() and handle None cases
+        athlete = athlete_data.get('athlete', {})
+        team = athlete_data.get('team', {})
+        
+        # Get individual fields with defaults
+        first_name = (athlete.get('first_name') or '').lower().strip()
+        last_name = (athlete.get('last_name') or '').lower().strip()
+        team_name = (team.get('name') or '').lower().strip()
+        birthdate = (athlete.get('birthdate') or '').strip()
+        
         return f"{first_name}_{last_name}_{team_name}_{birthdate}"
+
 
     def sanitize_team_name(self, team_name: str) -> str:
         sanitized = ''.join(c if c.isalnum() or c in ['-', '_'] else '_' for c in team_name.lower().strip())
