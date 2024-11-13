@@ -26,25 +26,24 @@ const SearchScreen = ({ onBack }) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
-
+  
     try {
-      // Replace with your actual API endpoint
-      const response = await fetch('/api/search-athlete', {
+      const response = await fetch('/api/athletes/search', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          first_name: searchData.firstName,
-          last_name: searchData.lastName,
-          team_name: searchData.team
-        })
+          firstName: searchData.firstName,
+          lastName: searchData.lastName,
+          team: searchData.team,
+        }),
       });
-
+  
       if (!response.ok) {
         throw new Error('Search failed');
       }
-
+  
       const data = await response.json();
       setSearchResults(data);
     } catch (err) {
@@ -54,6 +53,7 @@ const SearchScreen = ({ onBack }) => {
       setLoading(false);
     }
   };
+     
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 md:p-8">
