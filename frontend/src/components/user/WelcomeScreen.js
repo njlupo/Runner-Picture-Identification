@@ -1,15 +1,14 @@
-// src/components/user/WelcomeScreen.js
 import React, { useState, useEffect } from 'react';
 import { Button } from '../ui/button';
 
 const WelcomeScreen = ({ onContinue }) => {
   const [currentImage, setCurrentImage] = useState(0);
 
-  // Sample images - replace these URLs with your actual images
+  // Replace these with your actual image paths
   const images = [
-    '/api/placeholder/1200/800',
-    '/api/placeholder/1200/800',
-    '/api/placeholder/1200/800'
+    '/images/1.jpg',  // Images from public/images folder
+    '/images/2.jpg',
+    '/images/3.jpg'
   ];
 
   useEffect(() => {
@@ -33,10 +32,10 @@ const WelcomeScreen = ({ onContinue }) => {
           >
             <img
               src={img}
-              alt={`Slide ${index + 1}`}
+              alt={`Race photo ${index + 1}`}
               className="h-full w-full object-cover"
             />
-            {/* Overlay to ensure text is readable */}
+            {/* Dark overlay for better text readability */}
             <div className="absolute inset-0 bg-black/40" />
           </div>
         ))}
@@ -49,7 +48,7 @@ const WelcomeScreen = ({ onContinue }) => {
         <Button
           onClick={onContinue}
           variant="secondary"
-          className="text-lg px-8 py-6"
+          className="px-8 py-6 text-lg"
         >
           Continue
         </Button>
