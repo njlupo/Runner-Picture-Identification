@@ -1,0 +1,590 @@
+2024-11-09 12:51:14,888 - __main__ - INFO - 
+Processing meets...
+2024-11-09 12:51:15,263 - __main__ - INFO - 
+Processing meet: andymeet3_11072023
+2024-11-09 12:51:15,263 - __main__ - INFO - Processing meet: andymeet3_11072023
+2024-11-09 12:51:15,693 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-09 12:51:15,696 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-09 12:51:15,791 - __main__ - INFO - Successfully processed meet andymeet3_11072023
+2024-11-09 12:51:15,791 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_11092024
+2024-11-09 12:51:15,792 - __main__ - INFO - Processing meet: coachesinviteindoor2020_11092024
+2024-11-09 12:51:16,491 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_11092024
+2024-11-09 12:51:16,492 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20241109
+2024-11-09 12:51:16,492 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20241109
+2024-11-09 12:51:17,037 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20241109
+2024-11-09 12:51:17,037 - __main__ - INFO - Completed all operations
+2024-11-10 15:54:35,264 - __main__ - INFO - 
+Processing meets...
+2024-11-10 15:54:35,791 - __main__ - INFO - 
+Processing meet: andymeet3_11072023
+2024-11-10 15:54:35,791 - __main__ - INFO - Processing meet: andymeet3_11072023
+2024-11-10 15:54:36,137 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-10 15:54:36,139 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-10 15:54:36,240 - __main__ - INFO - Successfully processed meet andymeet3_11072023
+2024-11-10 15:54:36,241 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_11092024
+2024-11-10 15:54:36,241 - __main__ - INFO - Processing meet: coachesinviteindoor2020_11092024
+2024-11-10 15:54:36,741 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_11092024
+2024-11-10 15:54:36,742 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20200101
+2024-11-10 15:54:36,742 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20200101
+2024-11-10 15:54:37,265 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20200101
+2024-11-10 15:54:37,266 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20241109
+2024-11-10 15:54:37,266 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20241109
+2024-11-10 15:54:37,740 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20241109
+2024-11-10 15:54:37,741 - __main__ - INFO - Completed all operations
+2024-11-10 16:23:15,190 - __main__ - INFO - 
+Processing meets...
+2024-11-10 16:23:15,634 - __main__ - INFO - 
+Processing meet: andymeet3_11072023
+2024-11-10 16:23:15,634 - __main__ - INFO - Processing meet: andymeet3_11072023
+2024-11-10 16:23:15,989 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-10 16:23:15,991 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-10 16:23:16,103 - __main__ - INFO - Successfully processed meet andymeet3_11072023
+2024-11-10 16:23:16,103 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_11092024
+2024-11-10 16:23:16,104 - __main__ - INFO - Processing meet: coachesinviteindoor2020_11092024
+2024-11-10 16:23:16,599 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_11092024
+2024-11-10 16:23:16,599 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20200101
+2024-11-10 16:23:16,599 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20200101
+2024-11-10 16:23:17,082 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20200101
+2024-11-10 16:23:17,082 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20241109
+2024-11-10 16:23:17,082 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20241109
+2024-11-10 16:23:17,562 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20241109
+2024-11-10 16:23:17,563 - __main__ - INFO - Completed all operations
+2024-11-10 16:23:51,950 - __main__ - INFO - 
+Processing meets...
+2024-11-10 16:23:52,337 - __main__ - INFO - 
+Processing meet: andymeet3_11072023
+2024-11-10 16:23:52,337 - __main__ - INFO - Processing meet: andymeet3_11072023
+2024-11-10 16:23:52,663 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-10 16:23:52,664 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 261, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 357, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-10 16:23:52,791 - __main__ - INFO - Successfully processed meet andymeet3_11072023
+2024-11-10 16:23:52,792 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_11092024
+2024-11-10 16:23:52,792 - __main__ - INFO - Processing meet: coachesinviteindoor2020_11092024
+2024-11-10 16:23:53,293 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_11092024
+2024-11-10 16:23:53,293 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20200101
+2024-11-10 16:23:53,294 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20200101
+2024-11-10 16:23:53,779 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20200101
+2024-11-10 16:23:53,794 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20241109
+2024-11-10 16:23:53,795 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20241109
+2024-11-10 16:23:54,296 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20241109
+2024-11-10 16:23:54,296 - __main__ - INFO - Completed all operations
+2024-11-11 12:53:15,889 - __main__ - INFO - 
+Processing meets...
+2024-11-11 12:53:16,352 - __main__ - INFO - 
+Processing meet: andy_20241111
+2024-11-11 12:53:16,353 - __main__ - INFO - Processing meet: andy_20241111
+2024-11-11 12:53:16,858 - __main__ - INFO - Successfully processed meet andy_20241111
+2024-11-11 12:53:16,859 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_11092024
+2024-11-11 12:53:16,859 - __main__ - INFO - Processing meet: coachesinviteindoor2020_11092024
+2024-11-11 12:53:17,369 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_11092024
+2024-11-11 12:53:17,369 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20200101
+2024-11-11 12:53:17,369 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20200101
+2024-11-11 12:53:17,961 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20200101
+2024-11-11 12:53:17,962 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20241109
+2024-11-11 12:53:17,962 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20241109
+2024-11-11 12:53:18,512 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20241109
+2024-11-11 12:53:18,512 - __main__ - INFO - Completed all operations
+2024-11-11 16:19:44,696 - __main__ - INFO - 
+Processing meets...
+2024-11-11 16:19:45,134 - __main__ - INFO - 
+Processing meet: coachesinviteindoor2020_20200101
+2024-11-11 16:19:45,135 - __main__ - INFO - Processing meet: coachesinviteindoor2020_20200101
+2024-11-11 16:19:45,598 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_20200101
+2024-11-11 16:19:45,599 - __main__ - INFO - Completed all operations
+2024-11-11 16:49:03,414 - __main__ - INFO - 
+Processing meets...
+2024-11-11 16:49:03,414 - root - ERROR - Error in main: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 279, in main
+    handler.process_all_untracked_meets()
+AttributeError: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+2024-11-11 16:49:30,400 - __main__ - INFO - 
+Processing meets...
+2024-11-11 16:49:30,400 - root - ERROR - Error in main: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 279, in main
+    handler.process_all_untracked_meets()
+AttributeError: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+2024-11-11 16:50:06,460 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 16:50:06,460 - root - ERROR - Error in main: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 278, in main
+    handler.process_all_untracked_meets()
+AttributeError: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+2024-11-11 16:50:21,516 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 16:50:21,516 - root - ERROR - Error in main: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 278, in main
+    handler.process_all_untracked_meets()
+AttributeError: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+2024-11-11 16:50:39,341 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 16:50:39,342 - root - ERROR - Error in main: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 278, in main
+    handler.process_all_untracked_meets()
+AttributeError: 'TeamBasedAthleteTrackingHandler' object has no attribute 'process_all_untracked_meets'
+2024-11-11 16:52:19,453 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 16:52:19,863 - __main__ - INFO - Found 1 meets to process
+2024-11-11 16:52:19,863 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 16:52:19,864 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 16:52:20,134 - __main__ - ERROR - Error processing team entries: 'TeamBasedAthleteTrackingHandler' object has no attribute 'batch_get_photos'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 109, in _process_team_entries
+    photos_by_bib = self.batch_get_photos(bib_meet_pairs)
+AttributeError: 'TeamBasedAthleteTrackingHandler' object has no attribute 'batch_get_photos'
+2024-11-11 16:52:20,134 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 16:52:20,134 - __main__ - INFO - Successfully completed all operations
+2024-11-11 16:53:10,768 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 16:53:11,197 - __main__ - INFO - Found 1 meets to process
+2024-11-11 16:53:11,198 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 16:53:11,198 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 16:53:11,430 - __main__ - ERROR - Error processing team entries: 'TeamBasedAthleteTrackingHandler' object has no attribute 'batch_get_photos'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 109, in _process_team_entries
+    photos_by_bib = self.batch_get_photos(bib_meet_pairs)
+AttributeError: 'TeamBasedAthleteTrackingHandler' object has no attribute 'batch_get_photos'
+2024-11-11 16:53:11,431 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 16:53:11,431 - __main__ - INFO - Successfully completed all operations
+2024-11-11 16:57:51,191 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 16:57:51,641 - __main__ - INFO - Found 1 meets to process
+2024-11-11 16:57:51,641 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 16:57:51,641 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 16:57:52,126 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 16:57:52,126 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:01:42,396 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:01:42,836 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:01:42,836 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:01:42,837 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:01:43,398 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:01:43,398 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:07:03,517 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:07:03,959 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:07:03,959 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:07:03,959 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:07:04,199 - __main__ - ERROR - Error batch getting photos: name 'storage' is not defined
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 90, in batch_get_photos
+    storage_client = storage.bucket()
+NameError: name 'storage' is not defined
+2024-11-11 17:07:04,363 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:07:04,364 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:08:33,666 - root - ERROR - Error in main: Storage bucket name not specified. Specify the bucket name via the "storageBucket" option when initializing the App, or specify the bucket name explicitly when calling the storage.bucket() function.
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 397, in main
+    handler = TeamBasedAthleteTrackingHandler()
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 37, in __init__
+    self.bucket = storage.bucket()
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/firebase_admin/storage.py", line 52, in bucket
+    return client.bucket(name)
+  File "/Library/Frameworks/Python.framework/Versions/3.9/lib/python3.9/site-packages/firebase_admin/storage.py", line 74, in bucket
+    raise ValueError(
+ValueError: Storage bucket name not specified. Specify the bucket name via the "storageBucket" option when initializing the App, or specify the bucket name explicitly when calling the storage.bucket() function.
+2024-11-11 17:09:20,651 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:09:21,093 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:09:21,094 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:09:21,094 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:09:21,416 - __main__ - WARNING - No picture folder found for meet coachesinviteindoor2020_2020101
+2024-11-11 17:09:21,583 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:09:21,584 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:11:13,402 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:11:13,858 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:11:13,858 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:11:13,858 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:11:13,979 - __main__ - ERROR - Error processing meet entries: 'TeamBasedAthleteTrackingHandler' object has no attribute 'batch_process_athletes'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 302, in process_meet_entries
+    self.batch_process_athletes(batch, meet_id)
+AttributeError: 'TeamBasedAthleteTrackingHandler' object has no attribute 'batch_process_athletes'
+2024-11-11 17:11:13,979 - __main__ - WARNING - No entries found for meet coachesinviteindoor2020_2020101
+2024-11-11 17:11:13,980 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:13:31,014 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:13:31,471 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:13:31,471 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:13:31,471 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:13:31,855 - __main__ - INFO - Meet metadata: {'system_info': {'updated_at': '2024-11-11T16:43:17.172487', 'processed_at': '2024-11-11T16:43:17.172481'}, 'meet_info': {'date': '2020101', 'id': 'coachesinviteindoor2020_2020101', 'storage_folder': 'coachesinviteindoor2020_2020101', 'name': 'Coaches Invite'}, 'storage': {'folder_path': 'bib-identification.appspot.com/coachesinviteindoor2020_2020101', 'folder_name': 'coachesinviteindoor2020_2020101', 'source_file': 'coaches_invite_indoor_2020.csv'}, 'stats': {'team_stats': {'Norwell': {'entry_count': 6, 'events': ['3000M'], 'divisions': ['D1']}}, 'events': ['3000M'], 'divisions': ['D1'], 'total_athletes': 6, 'total_entries': 6, 'total_teams': 1}}
+2024-11-11 17:13:31,856 - __main__ - WARNING - Using meet_id as folder name for meet coachesinviteindoor2020_2020101
+2024-11-11 17:13:31,856 - __main__ - INFO - Using folder name: coachesinviteindoor2020_2020101
+2024-11-11 17:13:32,057 - __main__ - INFO - Found 7 blobs in folder coachesinviteindoor2020_2020101
+2024-11-11 17:13:32,185 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:13:32,186 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:16:07,871 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:16:08,449 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:16:08,449 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:16:08,449 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:16:08,550 - __main__ - ERROR - Error processing meet entries: 'TeamBasedAthleteTrackingHandler' object has no attribute 'batch_process_athletes'
+Traceback (most recent call last):
+  File "/Users/ryanmartin/Runner-Picture-Identification-1/athlete_tracking_handler.py", line 266, in process_meet_entries
+    self.batch_process_athletes(batch, meet_id)
+AttributeError: 'TeamBasedAthleteTrackingHandler' object has no attribute 'batch_process_athletes'
+2024-11-11 17:16:08,551 - __main__ - WARNING - No entries found for meet coachesinviteindoor2020_2020101
+2024-11-11 17:16:08,552 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:17:59,599 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:18:00,260 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:18:00,283 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:18:00,283 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:18:00,412 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-11 17:18:00,412 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-11 17:18:00,412 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-11 17:18:00,787 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:18:00,788 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:18:28,357 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:18:28,773 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:18:28,775 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:18:28,775 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:18:28,922 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-11 17:18:28,922 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-11 17:18:28,922 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-11 17:18:29,294 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:18:29,294 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:18:32,947 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:18:33,310 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:18:33,311 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:18:33,311 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:18:33,436 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-11 17:18:33,436 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-11 17:18:33,436 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-11 17:18:33,805 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:18:33,805 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:20:58,221 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:20:58,630 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:20:58,630 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:20:58,630 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:20:58,767 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-11 17:20:58,767 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-11 17:20:58,767 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-11 17:20:59,001 - __main__ - INFO - Looking in folder: coachesinviteindoor2020_2020101 for bib numbers: {'1161', '1162', '1166', '2300', '1163', '1165'}
+2024-11-11 17:20:59,216 - __main__ - INFO - Found 7 files in folder coachesinviteindoor2020_2020101
+2024-11-11 17:20:59,216 - __main__ - INFO - Photos found for meet coachesinviteindoor2020_2020101: {}
+2024-11-11 17:20:59,340 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:20:59,341 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:23:52,425 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:23:52,844 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:23:52,845 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:23:52,845 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:23:52,958 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-11 17:23:52,958 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-11 17:23:52,959 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-11 17:23:53,143 - __main__ - INFO - Meet metadata: {'system_info': {'updated_at': '2024-11-11T16:43:17.172487', 'processed_at': '2024-11-11T16:43:17.172481'}, 'meet_info': {'date': '2020101', 'id': 'coachesinviteindoor2020_2020101', 'storage_folder': 'coachesinviteindoor2020_2020101', 'name': 'Coaches Invite'}, 'storage': {'folder_path': 'bib-identification.appspot.com/coachesinviteindoor2020_2020101', 'folder_name': 'coachesinviteindoor2020_2020101', 'source_file': 'coaches_invite_indoor_2020.csv'}, 'stats': {'team_stats': {'Norwell': {'entry_count': 6, 'events': ['3000M'], 'divisions': ['D1']}}, 'events': ['3000M'], 'divisions': ['D1'], 'total_athletes': 6, 'total_entries': 6, 'total_teams': 1}}
+2024-11-11 17:23:53,144 - __main__ - INFO - Searching in folder: coachesinviteindoor2020_2020101
+2024-11-11 17:23:53,144 - __main__ - INFO - Looking for bib numbers: {'1161', '1162', '1166', '1165', '1163', '2300'}
+2024-11-11 17:23:53,301 - __main__ - INFO - Found 7 files in folder coachesinviteindoor2020_2020101
+2024-11-11 17:23:53,301 - __main__ - INFO - Found file: coachesinviteindoor2020_2020101/coaches_invite_indoor_2020.csv
+2024-11-11 17:23:53,301 - __main__ - INFO - Found file: coachesinviteindoor2020_2020101/test1.jpg
+2024-11-11 17:23:53,301 - __main__ - INFO - Found file: coachesinviteindoor2020_2020101/test10.JPG
+2024-11-11 17:23:53,302 - __main__ - INFO - Found file: coachesinviteindoor2020_2020101/test6.JPG
+2024-11-11 17:23:53,302 - __main__ - INFO - Found file: coachesinviteindoor2020_2020101/test7.JPG
+2024-11-11 17:23:53,302 - __main__ - INFO - Found file: coachesinviteindoor2020_2020101/test8.JPG
+2024-11-11 17:23:53,302 - __main__ - INFO - Found file: coachesinviteindoor2020_2020101/test9.JPG
+2024-11-11 17:23:53,302 - __main__ - INFO - Checking bib 1161 against file coaches_invite_indoor_2020.csv
+2024-11-11 17:23:53,302 - __main__ - INFO - Checking bib 1162 against file coaches_invite_indoor_2020.csv
+2024-11-11 17:23:53,303 - __main__ - INFO - Checking bib 1166 against file coaches_invite_indoor_2020.csv
+2024-11-11 17:23:53,303 - __main__ - INFO - Checking bib 1165 against file coaches_invite_indoor_2020.csv
+2024-11-11 17:23:53,303 - __main__ - INFO - Checking bib 1163 against file coaches_invite_indoor_2020.csv
+2024-11-11 17:23:53,303 - __main__ - INFO - Checking bib 2300 against file coaches_invite_indoor_2020.csv
+2024-11-11 17:23:53,303 - __main__ - INFO - Checking bib 1161 against file test1.jpg
+2024-11-11 17:23:53,303 - __main__ - INFO - Checking bib 1162 against file test1.jpg
+2024-11-11 17:23:53,303 - __main__ - INFO - Checking bib 1166 against file test1.jpg
+2024-11-11 17:23:53,303 - __main__ - INFO - Checking bib 1165 against file test1.jpg
+2024-11-11 17:23:53,304 - __main__ - INFO - Checking bib 1163 against file test1.jpg
+2024-11-11 17:23:53,304 - __main__ - INFO - Checking bib 2300 against file test1.jpg
+2024-11-11 17:23:53,304 - __main__ - INFO - Checking bib 1161 against file test10.JPG
+2024-11-11 17:23:53,304 - __main__ - INFO - Checking bib 1162 against file test10.JPG
+2024-11-11 17:23:53,304 - __main__ - INFO - Checking bib 1166 against file test10.JPG
+2024-11-11 17:23:53,304 - __main__ - INFO - Checking bib 1165 against file test10.JPG
+2024-11-11 17:23:53,304 - __main__ - INFO - Checking bib 1163 against file test10.JPG
+2024-11-11 17:23:53,304 - __main__ - INFO - Checking bib 2300 against file test10.JPG
+2024-11-11 17:23:53,304 - __main__ - INFO - Checking bib 1161 against file test6.JPG
+2024-11-11 17:23:53,305 - __main__ - INFO - Checking bib 1162 against file test6.JPG
+2024-11-11 17:23:53,305 - __main__ - INFO - Checking bib 1166 against file test6.JPG
+2024-11-11 17:23:53,305 - __main__ - INFO - Checking bib 1165 against file test6.JPG
+2024-11-11 17:23:53,305 - __main__ - INFO - Checking bib 1163 against file test6.JPG
+2024-11-11 17:23:53,305 - __main__ - INFO - Checking bib 2300 against file test6.JPG
+2024-11-11 17:23:53,305 - __main__ - INFO - Checking bib 1161 against file test7.JPG
+2024-11-11 17:23:53,305 - __main__ - INFO - Checking bib 1162 against file test7.JPG
+2024-11-11 17:23:53,305 - __main__ - INFO - Checking bib 1166 against file test7.JPG
+2024-11-11 17:23:53,305 - __main__ - INFO - Checking bib 1165 against file test7.JPG
+2024-11-11 17:23:53,306 - __main__ - INFO - Checking bib 1163 against file test7.JPG
+2024-11-11 17:23:53,306 - __main__ - INFO - Checking bib 2300 against file test7.JPG
+2024-11-11 17:23:53,306 - __main__ - INFO - Checking bib 1161 against file test8.JPG
+2024-11-11 17:23:53,306 - __main__ - INFO - Checking bib 1162 against file test8.JPG
+2024-11-11 17:23:53,306 - __main__ - INFO - Checking bib 1166 against file test8.JPG
+2024-11-11 17:23:53,306 - __main__ - INFO - Checking bib 1165 against file test8.JPG
+2024-11-11 17:23:53,307 - __main__ - INFO - Checking bib 1163 against file test8.JPG
+2024-11-11 17:23:53,307 - __main__ - INFO - Checking bib 2300 against file test8.JPG
+2024-11-11 17:23:53,307 - __main__ - INFO - Checking bib 1161 against file test9.JPG
+2024-11-11 17:23:53,307 - __main__ - INFO - Checking bib 1162 against file test9.JPG
+2024-11-11 17:23:53,307 - __main__ - INFO - Checking bib 1166 against file test9.JPG
+2024-11-11 17:23:53,308 - __main__ - INFO - Checking bib 1165 against file test9.JPG
+2024-11-11 17:23:53,308 - __main__ - INFO - Checking bib 1163 against file test9.JPG
+2024-11-11 17:23:53,308 - __main__ - INFO - Checking bib 2300 against file test9.JPG
+2024-11-11 17:23:53,308 - __main__ - INFO - Photos found for meet coachesinviteindoor2020_2020101: {}
+2024-11-11 17:23:53,464 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:23:53,464 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:28:20,827 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:28:21,593 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:28:21,593 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:28:21,593 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:28:21,703 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-11 17:28:21,703 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-11 17:28:21,703 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-11 17:28:22,099 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:28:22,100 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:32:20,941 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:32:21,380 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:32:21,380 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:32:21,380 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:32:21,488 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-11 17:32:21,488 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-11 17:32:21,489 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-11 17:32:21,895 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:32:21,895 - __main__ - INFO - Successfully completed all operations
+2024-11-11 17:41:12,868 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-11 17:41:13,308 - __main__ - INFO - Found 1 meets to process
+2024-11-11 17:41:13,308 - __main__ - INFO - 
+Processing meet 1/1: coachesinviteindoor2020_2020101
+2024-11-11 17:41:13,308 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-11 17:41:13,443 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-11 17:41:13,443 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-11 17:41:13,443 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-11 17:41:13,542 - __main__ - INFO - Processing meet coachesinviteindoor2020_2020101 for bib numbers: {'1166', '2300', '1165', '1162', '1161', '1163'}
+2024-11-11 17:41:14,415 - __main__ - INFO - Added photo for bib 1163: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}
+2024-11-11 17:41:14,833 - __main__ - INFO - Added photo for bib 1165: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}
+2024-11-11 17:41:15,244 - __main__ - INFO - Added photo for bib 2300: {'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}
+2024-11-11 17:41:15,641 - __main__ - INFO - Added photo for bib 1166: {'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}
+2024-11-11 17:41:16,033 - __main__ - INFO - Added photo for bib 1161: {'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}
+2024-11-11 17:41:16,033 - __main__ - INFO - Found photos for meet coachesinviteindoor2020_2020101: {'1163_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}], '1165_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}], '2300_coachesinviteindoor2020_2020101': [{'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}], '1166_coachesinviteindoor2020_2020101': [{'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}], '1161_coachesinviteindoor2020_2020101': [{'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}]}
+2024-11-11 17:41:16,177 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-11 17:41:16,178 - __main__ - INFO - Successfully completed all operations
+2024-11-12 11:50:50,635 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-12 11:50:50,991 - __main__ - INFO - Found 2 meets to process
+2024-11-12 11:50:50,991 - __main__ - INFO - 
+Processing meet 1/2: andy_20241111
+2024-11-12 11:50:50,992 - __main__ - INFO - Processing meet: andy_20241111
+2024-11-12 11:50:51,144 - __main__ - INFO - Processing 2 entries for meet andy_20241111
+2024-11-12 11:50:51,144 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-12 11:50:51,144 - __main__ - INFO - Processing 2 entries for team team_one
+2024-11-12 11:50:51,245 - __main__ - INFO - Processing meet andy_20241111 for bib numbers: {'3553', '1489'}
+2024-11-12 11:50:51,381 - __main__ - INFO - Found photos for meet andy_20241111: {}
+2024-11-12 11:50:51,531 - __main__ - INFO - Successfully processed meet andy_20241111
+2024-11-12 11:50:51,532 - __main__ - INFO - 
+Processing meet 2/2: coachesinviteindoor2020_2020101
+2024-11-12 11:50:51,532 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-12 11:50:51,657 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-12 11:50:51,658 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-12 11:50:51,658 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-12 11:50:51,790 - __main__ - INFO - Processing meet coachesinviteindoor2020_2020101 for bib numbers: {'1161', '1165', '1163', '1162', '2300', '1166'}
+2024-11-12 11:50:52,512 - __main__ - INFO - Added photo for bib 1163: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}
+2024-11-12 11:50:52,942 - __main__ - INFO - Added photo for bib 1165: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}
+2024-11-12 11:50:53,367 - __main__ - INFO - Added photo for bib 2300: {'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}
+2024-11-12 11:50:53,787 - __main__ - INFO - Added photo for bib 1166: {'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}
+2024-11-12 11:50:54,210 - __main__ - INFO - Added photo for bib 1161: {'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}
+2024-11-12 11:50:54,211 - __main__ - INFO - Found photos for meet coachesinviteindoor2020_2020101: {'1163_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}], '1165_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}], '2300_coachesinviteindoor2020_2020101': [{'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}], '1166_coachesinviteindoor2020_2020101': [{'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}], '1161_coachesinviteindoor2020_2020101': [{'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}]}
+2024-11-12 11:50:54,377 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-12 11:50:54,378 - __main__ - INFO - Successfully completed all operations
+2024-11-12 12:21:38,003 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-12 12:21:38,383 - __main__ - INFO - Found 2 meets to process
+2024-11-12 12:21:38,384 - __main__ - INFO - 
+Processing meet 1/2: andy_20241112
+2024-11-12 12:21:38,384 - __main__ - INFO - Processing meet: andy_20241112
+2024-11-12 12:21:38,492 - __main__ - INFO - Processing 2 entries for meet andy_20241112
+2024-11-12 12:21:38,493 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-12 12:21:38,493 - __main__ - INFO - Processing 2 entries for team team_one
+2024-11-12 12:21:38,588 - __main__ - INFO - Processing meet andy_20241112 for bib numbers: {'3553', '1489'}
+2024-11-12 12:21:39,352 - __main__ - INFO - Added photo for bib 3553: {'photo_id': 'test3.jpg', 'storage_path': 'andy_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_20241112/test3.jpg', 'confidence': 0.9999743700027466, 'detected_at': '2024-11-12T12:20:25.532045', 'meet_photo': True, 'meet_id': 'andy_20241112', 'bib_number': '3553', 'image_name': 'test3.jpg'}
+2024-11-12 12:21:39,839 - __main__ - INFO - Added photo for bib 1489: {'photo_id': 'test3.jpg', 'storage_path': 'andy_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_20241112/test3.jpg', 'confidence': 0.999950110912323, 'detected_at': '2024-11-12T12:20:25.532045', 'meet_photo': True, 'meet_id': 'andy_20241112', 'bib_number': '1489', 'image_name': 'test3.jpg'}
+2024-11-12 12:21:39,840 - __main__ - INFO - Found photos for meet andy_20241112: {'3553_andy_20241112': [{'photo_id': 'test3.jpg', 'storage_path': 'andy_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_20241112/test3.jpg', 'confidence': 0.9999743700027466, 'detected_at': '2024-11-12T12:20:25.532045', 'meet_photo': True, 'meet_id': 'andy_20241112', 'bib_number': '3553', 'image_name': 'test3.jpg'}], '1489_andy_20241112': [{'photo_id': 'test3.jpg', 'storage_path': 'andy_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_20241112/test3.jpg', 'confidence': 0.999950110912323, 'detected_at': '2024-11-12T12:20:25.532045', 'meet_photo': True, 'meet_id': 'andy_20241112', 'bib_number': '1489', 'image_name': 'test3.jpg'}]}
+2024-11-12 12:21:39,848 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 358, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 308, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-12 12:21:39,868 - __main__ - ERROR - Error creating athlete in batch: 'NoneType' object has no attribute 'strip'
+Traceback (most recent call last):
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 358, in _create_athlete_in_batch
+    'athlete_key': self.generate_athlete_key(entry_data),
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nlupo\Runner-Picture-Identification\athlete_tracking_handler.py", line 308, in generate_athlete_key
+    birthdate = athlete_data['athlete'].get('birthdate', '').strip()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'strip'
+2024-11-12 12:21:40,011 - __main__ - INFO - Successfully processed meet andy_20241112
+2024-11-12 12:21:40,014 - __main__ - INFO - 
+Processing meet 2/2: coachesinviteindoor2020_2020101
+2024-11-12 12:21:40,014 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-12 12:21:40,188 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-12 12:21:40,188 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-12 12:21:40,205 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-12 12:21:40,327 - __main__ - INFO - Processing meet coachesinviteindoor2020_2020101 for bib numbers: {'1166', '1165', '2300', '1163', '1161', '1162'}
+2024-11-12 12:21:40,863 - __main__ - INFO - Added photo for bib 1163: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}
+2024-11-12 12:21:41,269 - __main__ - INFO - Added photo for bib 1165: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}
+2024-11-12 12:21:41,691 - __main__ - INFO - Added photo for bib 2300: {'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}
+2024-11-12 12:21:42,118 - __main__ - INFO - Added photo for bib 1166: {'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}
+2024-11-12 12:21:42,499 - __main__ - INFO - Added photo for bib 1161: {'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}
+2024-11-12 12:21:42,500 - __main__ - INFO - Found photos for meet coachesinviteindoor2020_2020101: {'1163_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}], '1165_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}], '2300_coachesinviteindoor2020_2020101': [{'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}], '1166_coachesinviteindoor2020_2020101': [{'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}], '1161_coachesinviteindoor2020_2020101': [{'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}]}
+2024-11-12 12:21:42,671 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-12 12:21:42,671 - __main__ - INFO - Successfully completed all operations
+2024-11-12 12:26:29,309 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-12 12:26:29,833 - __main__ - INFO - Found 2 meets to process
+2024-11-12 12:26:29,833 - __main__ - INFO - 
+Processing meet 1/2: andy_20241112
+2024-11-12 12:26:29,834 - __main__ - INFO - Processing meet: andy_20241112
+2024-11-12 12:26:29,979 - __main__ - INFO - Processing 2 entries for meet andy_20241112
+2024-11-12 12:26:29,980 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-12 12:26:29,980 - __main__ - INFO - Processing 2 entries for team team_one
+2024-11-12 12:26:30,065 - __main__ - INFO - Processing meet andy_20241112 for bib numbers: {'1489', '3553'}
+2024-11-12 12:26:30,776 - __main__ - INFO - Added photo for bib 3553: {'photo_id': 'test3.jpg', 'storage_path': 'andy_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_20241112/test3.jpg', 'confidence': 0.9999743700027466, 'detected_at': '2024-11-12T12:20:25.532045', 'meet_photo': True, 'meet_id': 'andy_20241112', 'bib_number': '3553', 'image_name': 'test3.jpg'}
+2024-11-12 12:26:31,201 - __main__ - INFO - Added photo for bib 1489: {'photo_id': 'test3.jpg', 'storage_path': 'andy_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_20241112/test3.jpg', 'confidence': 0.999950110912323, 'detected_at': '2024-11-12T12:20:25.532045', 'meet_photo': True, 'meet_id': 'andy_20241112', 'bib_number': '1489', 'image_name': 'test3.jpg'}
+2024-11-12 12:26:31,202 - __main__ - INFO - Found photos for meet andy_20241112: {'3553_andy_20241112': [{'photo_id': 'test3.jpg', 'storage_path': 'andy_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_20241112/test3.jpg', 'confidence': 0.9999743700027466, 'detected_at': '2024-11-12T12:20:25.532045', 'meet_photo': True, 'meet_id': 'andy_20241112', 'bib_number': '3553', 'image_name': 'test3.jpg'}], '1489_andy_20241112': [{'photo_id': 'test3.jpg', 'storage_path': 'andy_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_20241112/test3.jpg', 'confidence': 0.999950110912323, 'detected_at': '2024-11-12T12:20:25.532045', 'meet_photo': True, 'meet_id': 'andy_20241112', 'bib_number': '1489', 'image_name': 'test3.jpg'}]}
+2024-11-12 12:26:31,342 - __main__ - INFO - Successfully processed meet andy_20241112
+2024-11-12 12:26:31,344 - __main__ - INFO - 
+Processing meet 2/2: coachesinviteindoor2020_2020101
+2024-11-12 12:26:31,344 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-12 12:26:31,469 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-12 12:26:31,470 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-12 12:26:31,470 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-12 12:26:31,596 - __main__ - INFO - Processing meet coachesinviteindoor2020_2020101 for bib numbers: {'1162', '1161', '2300', '1165', '1166', '1163'}
+2024-11-12 12:26:32,118 - __main__ - INFO - Added photo for bib 1163: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}
+2024-11-12 12:26:32,576 - __main__ - INFO - Added photo for bib 1165: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}
+2024-11-12 12:26:32,999 - __main__ - INFO - Added photo for bib 2300: {'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}
+2024-11-12 12:26:33,404 - __main__ - INFO - Added photo for bib 1166: {'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}
+2024-11-12 12:26:33,825 - __main__ - INFO - Added photo for bib 1161: {'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}
+2024-11-12 12:26:33,831 - __main__ - INFO - Found photos for meet coachesinviteindoor2020_2020101: {'1163_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}], '1165_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}], '2300_coachesinviteindoor2020_2020101': [{'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}], '1166_coachesinviteindoor2020_2020101': [{'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}], '1161_coachesinviteindoor2020_2020101': [{'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}]}
+2024-11-12 12:26:33,991 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-12 12:26:33,992 - __main__ - INFO - Successfully completed all operations
+2024-11-12 12:35:57,815 - __main__ - INFO - 
+Starting athlete tracking process...
+2024-11-12 12:35:58,187 - __main__ - INFO - Found 2 meets to process
+2024-11-12 12:35:58,187 - __main__ - INFO - 
+Processing meet 1/2: andy_DYNAN**(()*&*()_20241112
+2024-11-12 12:35:58,188 - __main__ - INFO - Processing meet: andy_DYNAN**(()*&*()_20241112
+2024-11-12 12:35:58,341 - __main__ - INFO - Processing 2 entries for meet andy_DYNAN**(()*&*()_20241112
+2024-11-12 12:35:58,341 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-12 12:35:58,341 - __main__ - INFO - Processing 2 entries for team team_one
+2024-11-12 12:35:58,434 - __main__ - INFO - Processing meet andy_DYNAN**(()*&*()_20241112 for bib numbers: {'1489', '3553'}
+2024-11-12 12:35:59,131 - __main__ - INFO - Added photo for bib 3553: {'photo_id': 'test3.jpg', 'storage_path': 'andy_DYNAN**(()*&*()_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_DYNAN%2A%2A%28%28%29%2A%26%2A%28%29_20241112/test3.jpg', 'confidence': 0.9999743700027466, 'detected_at': '2024-11-12T12:34:23.022204', 'meet_photo': True, 'meet_id': 'andy_DYNAN**(()*&*()_20241112', 'bib_number': '3553', 'image_name': 'test3.jpg'}
+2024-11-12 12:35:59,562 - __main__ - INFO - Added photo for bib 1489: {'photo_id': 'test3.jpg', 'storage_path': 'andy_DYNAN**(()*&*()_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_DYNAN%2A%2A%28%28%29%2A%26%2A%28%29_20241112/test3.jpg', 'confidence': 0.999950110912323, 'detected_at': '2024-11-12T12:34:23.022204', 'meet_photo': True, 'meet_id': 'andy_DYNAN**(()*&*()_20241112', 'bib_number': '1489', 'image_name': 'test3.jpg'}
+2024-11-12 12:35:59,563 - __main__ - INFO - Found photos for meet andy_DYNAN**(()*&*()_20241112: {'3553_andy_DYNAN**(()*&*()_20241112': [{'photo_id': 'test3.jpg', 'storage_path': 'andy_DYNAN**(()*&*()_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_DYNAN%2A%2A%28%28%29%2A%26%2A%28%29_20241112/test3.jpg', 'confidence': 0.9999743700027466, 'detected_at': '2024-11-12T12:34:23.022204', 'meet_photo': True, 'meet_id': 'andy_DYNAN**(()*&*()_20241112', 'bib_number': '3553', 'image_name': 'test3.jpg'}], '1489_andy_DYNAN**(()*&*()_20241112': [{'photo_id': 'test3.jpg', 'storage_path': 'andy_DYNAN**(()*&*()_20241112/test3.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/andy_DYNAN%2A%2A%28%28%29%2A%26%2A%28%29_20241112/test3.jpg', 'confidence': 0.999950110912323, 'detected_at': '2024-11-12T12:34:23.022204', 'meet_photo': True, 'meet_id': 'andy_DYNAN**(()*&*()_20241112', 'bib_number': '1489', 'image_name': 'test3.jpg'}]}
+2024-11-12 12:35:59,713 - __main__ - INFO - Successfully processed meet andy_DYNAN**(()*&*()_20241112
+2024-11-12 12:35:59,714 - __main__ - INFO - 
+Processing meet 2/2: coachesinviteindoor2020_2020101
+2024-11-12 12:35:59,714 - __main__ - INFO - Processing meet: coachesinviteindoor2020_2020101
+2024-11-12 12:35:59,847 - __main__ - INFO - Processing 6 entries for meet coachesinviteindoor2020_2020101
+2024-11-12 12:35:59,847 - __main__ - INFO - Grouped entries into 1 teams
+2024-11-12 12:35:59,847 - __main__ - INFO - Processing 6 entries for team norwell
+2024-11-12 12:36:00,129 - __main__ - INFO - Processing meet coachesinviteindoor2020_2020101 for bib numbers: {'1162', '1161', '2300', '1163', '1166', '1165'}
+2024-11-12 12:36:00,732 - __main__ - INFO - Added photo for bib 1163: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}
+2024-11-12 12:36:01,166 - __main__ - INFO - Added photo for bib 1165: {'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}
+2024-11-12 12:36:01,596 - __main__ - INFO - Added photo for bib 2300: {'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}
+2024-11-12 12:36:02,016 - __main__ - INFO - Added photo for bib 1166: {'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}
+2024-11-12 12:36:02,421 - __main__ - INFO - Added photo for bib 1161: {'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}
+2024-11-12 12:36:02,423 - __main__ - INFO - Found photos for meet coachesinviteindoor2020_2020101: {'1163_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.9985206723213196, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1163', 'image_name': 'test1.jpg'}], '1165_coachesinviteindoor2020_2020101': [{'photo_id': 'test1.jpg', 'storage_path': 'coachesinviteindoor2020_2020101/test1.jpg', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test1.jpg', 'confidence': 0.998167872428894, 'detected_at': '2024-11-11T16:48:48.018449', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1165', 'image_name': 'test1.jpg'}], '2300_coachesinviteindoor2020_2020101': [{'photo_id': 'test10.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test10.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test10.JPG', 'confidence': 0.9993565082550049, 'detected_at': '2024-11-11T16:48:48.026072', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '2300', 'image_name': 'test10.JPG'}], '1166_coachesinviteindoor2020_2020101': [{'photo_id': 'test8.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test8.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test8.JPG', 'confidence': 0.9992353320121765, 'detected_at': '2024-11-11T16:48:48.029285', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1166', 'image_name': 'test8.JPG'}], '1161_coachesinviteindoor2020_2020101': [{'photo_id': 'test9.JPG', 'storage_path': 'coachesinviteindoor2020_2020101/test9.JPG', 'public_url': 'https://storage.googleapis.com/bib-identification.appspot.com/coachesinviteindoor2020_2020101/test9.JPG', 'confidence': 0.9998419284820557, 'detected_at': '2024-11-11T16:48:48.029739', 'meet_photo': True, 'meet_id': 'coachesinviteindoor2020_2020101', 'bib_number': '1161', 'image_name': 'test9.JPG'}]}
+2024-11-12 12:36:02,594 - __main__ - INFO - Successfully processed meet coachesinviteindoor2020_2020101
+2024-11-12 12:36:02,595 - __main__ - INFO - Successfully completed all operations

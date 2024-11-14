@@ -1,0 +1,61 @@
+{
+    "image_name": "IMG_0434(1).jpeg",
+    "timestamp": "2024-11-05 02:28:50",
+    "is_converted_heic": true,
+    "valid_detections": [
+        {
+            "bib_number": "12379",
+            "confidence": 0.9977898597717285
+        }
+    ],
+    "raw_detections": [
+        {
+            "text": "ARNSTAD",
+            "confidence": 0.8892241716384888
+        },
+        {
+            "text": "12379",
+            "confidence": 0.9977898597717285
+        },
+        {
+            "text": "ARNSTAL",
+            "confidence": 0.7243135571479797
+        },
+        {
+            "text": "12379",
+            "confidence": 0.9949849247932434
+        },
+        {
+            "text": "12375",
+            "confidence": 0.8923946619033813
+        },
+        {
+            "text": ".",
+            "confidence": 0.7609198093414307
+        },
+        {
+            "text": "H",
+            "confidence": 0.5362594723701477
+        },
+        {
+            "text": "1",
+            "confidence": 0.6263644695281982
+        },
+        {
+            "text": "A",
+            "confidence": 0.5670332312583923
+        },
+        {
+            "text": "+r",
+            "confidence": 0.5140289068222046
+        },
+        {
+            "text": "51",
+            "confidence": 0.5933400988578796
+        },
+        {
+            "text": "9",
+            "confidence": 0.5442556738853455
+        }
+    ]
+}

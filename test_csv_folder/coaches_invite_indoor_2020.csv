@@ -1,0 +1,7 @@
+DivID,DivNum,Meters,Distance,Division,Gender,ANetTeamId,TeamCode,TeamName,ANetAthleteId,LastName,FirstName,Grade,Birthdate,Reg Number,Comp Number,Seed,AcceptanceStatus,HostComment,Comment,Source,Team City,Team State,Date Added,Date Registration Updated,Registered by Name,Registered by Email
+1,2,10,3000M,D1,M,1,Norwell,Norwell,A123SMI,Smith,Auggie,12,2006-04-15,REG001,1165,1165,Accepted,Ready,Eligible,Freshman Sophomore Invitational,Norwell,MA,2024-01-01,2024-01-01,Admin,admin@example.com
+1,2,10,3000M,D1,M,1,Norwell,Norwell,A123CAF,Cafferty,Kevin,12,2006-03-22,REG001,2300,2300,Accepted,Ready,Eligible,Freshman Sophomore Invitational,Norwell,MA,2024-01-01,2024-01-01,Admin,admin@example.com
+1,2,10,3000M,D1,M,1,Norwell,Norwell,A123MAR,Martin,Ryan,12,2006-06-30,REG001,1163,1163,Accepted,Ready,Eligible,Freshman Sophomore Invitational,Norwell,MA,2024-01-01,2024-01-01,Admin,admin@example.com
+1,2,10,3000M,D1,M,1,Norwell,Norwell,A123GRA,White,Graham,12,2006-01-01,REG002,1166,1166,Accepted,Ready,Eligible,Freshman Sophomore Invitational,Norwell,MA,2024-01-01,2024-01-01,Admin,admin@example.com
+1,2,10,3000M,D1,M,1,Norwell,Norwell,A123AID,Seguin,Aiden,12,2006-01-01,REG003,1162,1162,Accepted,Ready,Eligible,Freshman Sophomore Invitational,Norwell,MA,2024-01-01,2024-01-01,Admin,admin@example.com
+1,2,10,3000M,D1,M,1,Norwell,Norwell,A123KYL,Anderson,Kyle,12,2006-01-01,REG004,1161,1162,Accepted,Ready,Eligible,Freshman Sophomore Invitational,Norwell,MA,2024-01-01,2024-01-01,Admin,admin@example.com
