@@ -13,7 +13,7 @@ export default function AdminPage() {
       <div className="container mx-auto max-w-4xl">
         <Card>
           <CardHeader>
-            <CardTitle className="text-3xl font-bold">Admin Dashboard</CardTitle>
+            <CardTitle className="text-3xl font-bold">-Admin Dashboard-</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="mb-6">Welcome to the admin dashboard. Manage races, photos, and system settings here.</p>
