@@ -1,0 +1,20 @@
+# Ignore PowerPoint files
+*.pptx
+
+# Temporary files for Google Drive upload
+.tmp.driveupload/
+
+# Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+# Python bytecode
+__pycache__
+
+# Node.js dependencies
+node_modules/
+
+# Ignore specific folder for frontend node_modules
+frontend/venv/
+
+# Specific large file to ignore
+frontend/node_modules/@next/swc-darwin-x64/

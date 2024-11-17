@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Default Light Mode Colors */
+  :root {
+    --background: 0 0% 100%; /* White */
+    --foreground: 222.2 84% 4.9%; /* Dark text */
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 222.2 47.4% 11.2%; /* Dark blue */
+    --primary-foreground: 210 40% 98%; /* Near white */
+    --secondary: 210 40% 96.1%; /* Light gray */
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%; /* Light gray-muted */
+    --muted-foreground: 215.4 16.3% 46.9%; /* Medium gray */
+    --accent: 174 75% 58%; /* Aqua/Teal */
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 84.2% 60.2%; /* Bright red */
+    --destructive-foreground: 210 40% 98%; /* Near white */
+    --border: 214.3 31.8% 91.4%; /* Light gray for borders */
+    --input: 214.3 31.8% 91.4%; /* Input field gray */
+    --ring: 222.2 84% 4.9%; /* Dark for focus rings */
+    --radius: 0.5rem;
+  }
+
+  /* Dark Mode Colors */
+  .dark {
+    --background: 220 15% 10%; /* Deep dark gray */
+    --foreground: 220 15% 10%; /* Near white for text */
+    --card: 220 15% 15%; /* Slightly lighter dark gray */
+    --card-foreground: 0 0% 90%; /* Near white */
+    --popover: 220 15% 15%; /* Same as card for consistency */
+    --popover-foreground: 0 0% 90%; /* Near white */
+    --primary: 174 60% 50%; /* Vibrant teal */
+    --primary-foreground: 0 0% 90%; /* Near white */
+    --secondary: 200 15% 25%; /* Muted dark gray-blue */
+    --secondary-foreground: 0 0% 90%; /* Near white */
+    --muted: 220 15% 20%; /* Muted gray */
+    --muted-foreground: 0 0% 75%; /* Light gray for muted text */
+    --accent: 174 75% 58%; /* Aqua/Teal (same as light mode for continuity) */
+    --accent-foreground: 0 0% 90%; /* Near white */
+    --destructive: 0 60% 40%; /* Muted red for dark mode */
+    --destructive-foreground: 0 0% 90%; /* Near white */
+    --border: 220 15% 25%; /* Subtle border gray */
+    --input: 220 15% 15%; /* Same as card background */
+    --ring: 174 75% 58%; /* Aqua/Teal for focus rings */
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

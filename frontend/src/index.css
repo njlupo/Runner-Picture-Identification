@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Default Light Mode Colors */
+  :root {
+    --background: 220 15% 10%; /* Light background */
+    --foreground: 240 10% 3.9%; /* Dark text */
+    --card: 0 0% 100%; /* White card background */
+    --card-foreground: 240 10% 3.9%; /* Dark card text */
+    --popover: 0 0% 100%; /* White popover background */
+    --popover-foreground: 240 10% 3.9%; /* Dark popover text */
+    --primary: 240 5.9% 10%; /* Dark blue */
+    --primary-foreground: 0 0% 98%; /* Light text for primary */
+    --secondary: 240 4.8% 95.9%; /* Very light gray */
+    --secondary-foreground: 240 5.9% 10%; /* Dark text for secondary */
+    --muted: 240 4.8% 95.9%; /* Light muted text */
+    --muted-foreground: 240 3.8% 46.1%; /* Slightly darker muted text */
+    --accent: 240 4.8% 95.9%; /* Light accent */
+    --accent-foreground: 240 5.9% 10%; /* Dark accent text */
+    --destructive: 0 84.2% 60.2%; /* Bright red */
+    --destructive-foreground: 0 0% 98%; /* Light text for destructive elements */
+    --border: 240 5.9% 90%; /* Light border gray */
+    --input: 240 5.9% 90%; /* Light input field */
+    --ring: 240 5.9% 10%; /* Dark ring for focus */
+    --radius: 0.75rem; /* Border radius */
+  }
+
+  /* Dark Mode Colors */
+  .dark {
+    --background: 220 15% 10%; /* Deep dark gray */
+    --foreground: 0 0% 90%; /* Light text */
+    --card: 220 15% 15%; /* Slightly lighter dark gray for cards */
+    --card-foreground: 0 0% 90%; /* Light text in card */
+    --popover: 220 15% 15%; /* Darker popover background */
+    --popover-foreground: 0 0% 90%; /* Light text in popover */
+    --primary: 200 100% 40%; /* Soft teal for primary */
+    --primary-foreground: 0 0% 100%; /* Bright primary foreground */
+    --secondary: 220 10% 30%; /* Muted dark gray */
+    --secondary-foreground: 0 0% 90%; /* Light secondary text */
+    --muted: 220 10% 20%; /* Darker muted color */
+    --muted-foreground: 0 0% 70%; /* Lighter muted foreground */
+    --accent: 200 100% 50%; /* Bright teal accent */
+    --accent-foreground: 0 0% 100%; /* Light accent text */
+    --destructive: 0 60% 40%; /* Soft red for destructive */
+    --destructive-foreground: 0 0% 100%; /* Bright text for destructive */
+    --border: 220 10% 20%; /* Darker border for dark mode */
+    --input: 220 10% 20%; /* Darker background for input */
+    --ring: 200 100% 50%; /* Accent color for focus ring */
+  }
+
+  /* General Styling */
+  html {
+    @apply bg-gray-950; /* Dark background for the root element */
+  }
+ 
+  body {
+    @apply bg-background text-foreground antialiased; /* Apply background and text colors */
+  }
+
+  * {
+    @apply border-border; /* Apply border color globally */
+  }
+
+  /* Customize buttons, inputs, etc. */
+  button, input, textarea {
+    @apply rounded-lg; /* Rounded corners for inputs and buttons */
+  }
+}

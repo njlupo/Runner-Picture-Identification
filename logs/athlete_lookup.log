@@ -1,0 +1,6 @@
+2024-11-15 14:50:01,381 - __main__ - INFO - Firebase initialized successfully
+2024-11-15 14:50:01,381 - __main__ - INFO - Starting search - First: John, Last: Doe, Team: TeamName
+2024-11-15 14:50:02,047 - __main__ - INFO - Search completed - Parameters: first_name='John', last_name='Doe', team_name='TeamName', Results count: 0
+2024-11-15 14:50:40,433 - __main__ - INFO - Firebase initialized successfully
+2024-11-15 14:50:40,433 - __main__ - INFO - Starting search - First: Ryan, Last: Martin, Team: Norwell
+2024-11-15 14:50:40,984 - __main__ - INFO - Search completed - Parameters: first_name='Ryan', last_name='Martin', team_name='Norwell', Results count: 1
