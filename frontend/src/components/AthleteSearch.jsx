@@ -8,9 +8,9 @@ import { Loader2, ImageOff } from 'lucide-react';
 const AthleteCard = ({ athlete }) => {
   const [failedImages, setFailedImages] = useState(new Set());
   
-  const formatMeetName = (meetId) => {
-    if (!meetId) return "Unknown Meet";
-    return meetId
+  const formatMeetName = (meet_id) => {
+    if (!meet_id) return "Unknown Meet";
+    return meet_id
       .replace(/_/g, ' ')
       .split(' ')
       .map(word => word.charAt(0).toUpperCase() + word.slice(1))
@@ -19,6 +19,7 @@ const AthleteCard = ({ athlete }) => {
   };
 
   return (
+    
     <div className="bg-gray-900/50 backdrop-blur-sm rounded-xl shadow-2xl overflow-hidden border border-gray-800">
       <div className="bg-gray-900/80 px-8 py-8 border-b border-gray-800">
         <h2 className="text-4xl font-bold text-center text-white tracking-tight">
@@ -37,7 +38,7 @@ const AthleteCard = ({ athlete }) => {
             <div key={entryIndex} className="mb-16 last:mb-0">
               <div className="border-b border-gray-800 mb-8">
                 <h3 className="text-2xl font-semibold text-white pb-4 tracking-wide">
-                  {formatMeetName(entry.meetID)}
+                  {formatMeetName(entry.meet_id)}
                 </h3>
               </div>
               
@@ -56,7 +57,7 @@ const AthleteCard = ({ athlete }) => {
                         <>
                           <img 
                             src={photo.url}
-                            alt={`${athlete.personal_info.first_name} at ${formatMeetName(entry.meetID)}`}
+                            alt={`${athlete.personal_info.first_name} at ${formatMeetName(entry.meet_id)}`}
                             className="w-full h-full object-cover transition-all duration-500 
                                      group-hover:scale-105"
                             onError={() => {
