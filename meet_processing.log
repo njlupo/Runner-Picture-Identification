@@ -46,3 +46,9 @@
 2024-11-12 12:32:07,626 - __main__ - INFO - Committed final batch of 2 entries
 2024-11-12 12:32:07,751 - __main__ - INFO - Successfully wrote meet metadata with ID: andy_DYNAN**(()*&*()_20241112
 2024-11-12 12:32:08,124 - __main__ - INFO - Uploaded source file to https://storage.googleapis.com/bib-identification.appspot.com/andy_DYNAN%2A%2A%28%28%29%2A%26%2A%28%29_20241112/andy_meet.csv
+2024-11-19 12:11:10,289 - __main__ - INFO - Processing meet: Noaj
+2024-11-19 12:11:10,327 - __main__ - INFO - Loaded 2 entries from CSV
+2024-11-19 12:11:10,333 - __main__ - INFO - Processed 2 entries for 2 athletes
+2024-11-19 12:11:11,182 - __main__ - INFO - Committed final batch of 2 entries
+2024-11-19 12:11:11,342 - __main__ - INFO - Successfully wrote meet metadata with ID: Noaj_20242222
+2024-11-19 12:11:11,839 - __main__ - INFO - Uploaded source file to https://storage.googleapis.com/bib-identification.appspot.com/Noaj_20242222/andy_meet2.csv
