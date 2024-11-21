@@ -1,19 +1,38 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Header from '../components/Header';
 import { Button } from '../components/ui/button';
 import { Upload, Plus, X, Loader, Trash2, Search } from 'lucide-react';
 
 const AdminPortal = () => {
-  const [entries, setEntries] = useState([
-    { id: 1, event: 'Marathon 2024', date: '2024-03-15', count: 1250 },
-    { id: 2, event: '5K Spring Run', date: '2024-04-01', count: 850 }
-  ]);
+  const [meets, setMeets] = useState([]);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [meetName, setMeetName] = useState('');
   const [meetDate, setMeetDate] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const fileInputRef = useRef(null);
+
+  // Fetch meets data on component mount
+  useEffect(() => {
+    fetchMeets();
+  }, []);
+
+  const fetchMeets = async () => {
+    try {
+      const response = await fetch('http://localhost:3001/api/meets');
+      if (!response.ok) {
+        throw new Error('Failed to fetch meets');
+      }
+      const data = await response.json();
+      setMeets(data);
+    } catch (error) {
+      console.error('Error fetching meets:', error);
+      alert('Failed to load meets data');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,18 +42,18 @@ const AdminPortal = () => {
       alert("Please upload a CSV file");
       return;
     }
-
+  
     if (!meetName.trim() || !meetDate.trim()) {
       alert("Please fill in both meet name and date");
       return;
     }
-
+  
     const dateRegex = /^\d{8}$/;
     if (!dateRegex.test(meetDate)) {
       alert("Please enter date in YYYYMMDD format");
       return;
     }
-
+  
     try {
       setIsProcessing(true);
       
@@ -47,21 +66,38 @@ const AdminPortal = () => {
         method: 'POST',
         body: formData,
       });
-
+  
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to process meet');
+        const errorText = await response.text();
+        let errorMessage;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.error;
+        } catch {
+          errorMessage = errorText || 'Failed to process meet';
+        }
+        throw new Error(errorMessage);
       }
-
-      const data = await response.json();
+  
+      let data;
+      try {
+        const responseText = await response.text();
+        data = JSON.parse(responseText);
+      } catch (parseError) {
+        console.error('Error parsing response:', parseError);
+        throw new Error('Invalid response from server');
+      }
       
-      setEntries(prev => [...prev, {
-        id: data.meet_id,
+      const newMeet = {
+        id: data.meet_id || Date.now(),
         event: meetName,
         date: meetDate,
-        count: data.total_entries
-      }]);
-
+        count: data.total_entries || 0
+      };
+  
+      // Update the meets state with the new meet
+      setMeets(prevMeets => [...prevMeets, newMeet]);
+  
       setShowUploadDialog(false);
       setMeetName('');
       setMeetDate('');
@@ -69,35 +105,54 @@ const AdminPortal = () => {
         fileInputRef.current.value = '';
       }
       
-      alert(`Successfully processed ${data.total_entries} entries for ${data.total_athletes} athletes`);
+      const successMessage = `Successfully processed ${data.total_entries || 0} entries` + 
+        (data.total_athletes ? ` for ${data.total_athletes} athletes` : '');
+      alert(successMessage);
       
     } catch (error) {
       console.error('Error processing CSV:', error);
-      alert(error.message);
+      alert(error.message || 'An error occurred while processing the meet data');
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const handleDeleteMeet = (meetId) => {
+  const handleDeleteMeet = async (meetId) => {
     if (window.confirm('Are you sure you want to delete this meet?')) {
-      setEntries(prev => prev.filter(entry => entry.id !== meetId));
+      try {
+        const response = await fetch(`http://localhost:3001/api/meets/${meetId}`, {
+          method: 'DELETE'
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to delete meet');
+        }
+
+        // Refresh meets data after deletion
+        await fetchMeets();
+      } catch (error) {
+        console.error('Error deleting meet:', error);
+        alert('Failed to delete meet');
+      }
     }
   };
 
-  const filteredEntries = entries.filter(entry =>
-    entry.event.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    entry.date.includes(searchTerm)
-  );
+  const filteredMeets = meets.filter(meet => {
+    const searchLower = searchTerm.toLowerCase();
+    return (
+      meet.meet_info?.name?.toLowerCase().includes(searchLower) ||
+      meet.meet_info?.date?.includes(searchTerm)
+    );
+  });
 
   const formatDate = (dateStr) => {
-    if (dateStr.length === 8) {
+    if (dateStr?.length === 8) {
       const year = dateStr.substring(0, 4);
       const month = dateStr.substring(4, 6);
       const day = dateStr.substring(6, 8);
       return `${month}/${day}/${year}`;
     }
-    return dateStr;
+    return dateStr || 'N/A';
   };
 
   return (
@@ -234,28 +289,49 @@ const AdminPortal = () => {
                   <tr>
                     <th className="py-3 px-4 text-left text-sm font-medium text-gray-200">Event Name</th>
                     <th className="py-3 px-4 text-left text-sm font-medium text-gray-200">Date</th>
-                    <th className="py-3 px-4 text-left text-sm font-medium text-gray-200">Entries</th>
+                    <th className="py-3 px-4 text-left text-sm font-medium text-gray-200">Athletes</th>
                     <th className="py-3 px-4 text-right text-sm font-medium text-gray-200">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredEntries.map((entry) => (
-                    <tr key={entry.id} className="border-t border-gray-800">
-                      <td className="py-3 px-4 text-sm text-gray-200">{entry.event}</td>
-                      <td className="py-3 px-4 text-sm text-gray-200">{formatDate(entry.date)}</td>
-                      <td className="py-3 px-4 text-sm text-gray-200">{entry.count}</td>
-                      <td className="py-3 px-4 text-right">
-                        <Button 
-                          variant="ghost" 
-                          size="icon"
-                          className="hover:bg-red-900/20 text-red-400"
-                          onClick={() => handleDeleteMeet(entry.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan="4" className="py-8 text-center text-gray-400">
+                        <Loader className="w-6 h-6 animate-spin mx-auto" />
+                        <p className="mt-2">Loading meets...</p>
                       </td>
                     </tr>
-                  ))}
+                  ) : filteredMeets.length === 0 ? (
+                    <tr>
+                      <td colSpan="4" className="py-8 text-center text-gray-400">
+                        No meets found
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredMeets.map((meet) => (
+                      <tr key={meet.id} className="border-t border-gray-800">
+                        <td className="py-3 px-4 text-sm text-gray-200">
+                          {meet.meet_info?.name || 'Unnamed Meet'}
+                        </td>
+                        <td className="py-3 px-4 text-sm text-gray-200">
+                          {formatDate(meet.meet_info?.date)}
+                        </td>
+                        <td className="py-3 px-4 text-sm text-gray-200">
+                          {meet.stats?.total_athletes || 0}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            className="hover:bg-red-900/20 text-red-400"
+                            onClick={() => handleDeleteMeet(meet.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

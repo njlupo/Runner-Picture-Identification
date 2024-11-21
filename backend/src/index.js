@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import athletesRouter from './routes/athletes.js';
+import meetsRouter from './routes/meets.js'
 
 // Load environment variables
 dotenv.config();
@@ -24,6 +25,7 @@ app.get('/health', (req, res) => {
 
 // Routes
 app.use('/api/athletes', athletesRouter);
+app.use('/api/meets', meetsRouter);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
