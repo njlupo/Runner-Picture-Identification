@@ -1,5 +1,6 @@
 import express from 'express';
 import { db, storage } from '../config/firebase.js';
+import { deleteMeet } from './meet_delete.js';  // Import the deleteMeet function
 
 const router = express.Router();
 
@@ -79,8 +80,26 @@ const getMeets = async (req, res) => {
   }
 };
 
-// Add the route
+// GET endpoint for fetching meets
 router.get('/', getMeets);
+
+// DELETE endpoint for removing a meet
+router.delete('/:meetId', async (req, res) => {
+  try {
+    const { meetId } = req.params;
+    console.log(`Received delete request for meet ID: ${meetId}`);
+    
+    await deleteMeet(meetId);
+    
+    res.json({ message: 'Meet deleted successfully' });
+  } catch (error) {
+    console.error('Error in DELETE /api/meets/:meetId:', error);
+    res.status(500).json({ 
+      error: 'Failed to delete meet',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined 
+    });
+  }
+});
 
 // If running directly (node meets.js), just run the fetch function
 if (process.argv[1].endsWith('meets.js')) {
