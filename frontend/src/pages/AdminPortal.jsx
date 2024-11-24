@@ -1,9 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { Button } from '../components/ui/button';
 import { Upload, Plus, X, Loader, Trash2, Search } from 'lucide-react';
 
+// Simple Badge component
+const Badge = ({ children, className = "" }) => (
+  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-800 text-gray-300 ${className}`}>
+    {children}
+  </span>
+);
+
 const AdminPortal = () => {
+  const navigate = useNavigate();
   const [meets, setMeets] = useState([]);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -11,15 +20,16 @@ const AdminPortal = () => {
   const [meetName, setMeetName] = useState('');
   const [meetDate, setMeetDate] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [deleteInProgress, setDeleteInProgress] = useState(null);
   const fileInputRef = useRef(null);
 
-  // Fetch meets data on component mount
   useEffect(() => {
     fetchMeets();
   }, []);
 
   const fetchMeets = async () => {
     try {
+      setIsLoading(true);
       const response = await fetch('http://localhost:3001/api/meets');
       if (!response.ok) {
         throw new Error('Failed to fetch meets');
@@ -79,24 +89,9 @@ const AdminPortal = () => {
         throw new Error(errorMessage);
       }
   
-      let data;
-      try {
-        const responseText = await response.text();
-        data = JSON.parse(responseText);
-      } catch (parseError) {
-        console.error('Error parsing response:', parseError);
-        throw new Error('Invalid response from server');
-      }
+      const data = await response.json();
       
-      const newMeet = {
-        id: data.meet_id || Date.now(),
-        event: meetName,
-        date: meetDate,
-        count: data.total_entries || 0
-      };
-  
-      // Update the meets state with the new meet
-      setMeets(prevMeets => [...prevMeets, newMeet]);
+      await fetchMeets();
   
       setShowUploadDialog(false);
       setMeetName('');
@@ -117,24 +112,38 @@ const AdminPortal = () => {
     }
   };
 
-  const handleDeleteMeet = async (meetId) => {
-    if (window.confirm('Are you sure you want to delete this meet?')) {
-      try {
-        const response = await fetch(`http://localhost:3001/api/meets/${meetId}`, {
-          method: 'DELETE'
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to delete meet');
-        }
-
-        // Refresh meets data after deletion
-        await fetchMeets();
-      } catch (error) {
-        console.error('Error deleting meet:', error);
-        alert('Failed to delete meet');
-      }
+  const handleDeleteMeet = async (e, meetId) => {
+    e.stopPropagation(); // Prevent row click/navigation when clicking delete
+    
+    if (!window.confirm('Are you sure you want to delete this meet? This action cannot be undone.')) {
+      return;
     }
+
+    try {
+      setDeleteInProgress(meetId);
+
+      const response = await fetch(`http://localhost:3001/api/meets/${meetId}`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to delete meet');
+      }
+
+      setMeets(prevMeets => prevMeets.filter(meet => meet.id !== meetId));
+      
+    } catch (error) {
+      console.error('Error deleting meet:', error);
+      alert(`Failed to delete meet: ${error.message}`);
+      await fetchMeets();
+    } finally {
+      setDeleteInProgress(null);
+    }
+  };
+
+  const handleMeetClick = (meetId) => {
+    navigate(`/admin/events/${meetId}`);
   };
 
   const filteredMeets = meets.filter(meet => {
@@ -169,10 +178,6 @@ const AdminPortal = () => {
               >
                 <Plus className="w-4 h-4 mr-2" />
                 New Event
-              </Button>
-              <Button className="bg-blue-600 hover:bg-blue-700">
-                <Upload className="w-4 h-4 mr-2" />
-                Upload Photos
               </Button>
             </div>
           </div>
@@ -309,7 +314,13 @@ const AdminPortal = () => {
                     </tr>
                   ) : (
                     filteredMeets.map((meet) => (
-                      <tr key={meet.id} className="border-t border-gray-800">
+                      <tr 
+                        key={meet.id} 
+                        onClick={() => handleMeetClick(meet.id)}
+                        className={`border-t border-gray-800 cursor-pointer hover:bg-gray-800/50 ${
+                          deleteInProgress === meet.id ? 'opacity-50' : ''
+                        }`}
+                      >
                         <td className="py-3 px-4 text-sm text-gray-200">
                           {meet.meet_info?.name || 'Unnamed Meet'}
                         </td>
@@ -320,14 +331,21 @@ const AdminPortal = () => {
                           {meet.stats?.total_athletes || 0}
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <Button 
-                            variant="ghost" 
-                            size="icon"
-                            className="hover:bg-red-900/20 text-red-400"
-                            onClick={() => handleDeleteMeet(meet.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <div className="flex justify-end space-x-2">
+                            <Button 
+                              variant="ghost" 
+                              size="icon"
+                              className="hover:bg-red-900/20 text-red-400"
+                              onClick={(e) => handleDeleteMeet(e, meet.id)}
+                              disabled={deleteInProgress !== null}
+                            >
+                              {deleteInProgress === meet.id ? (
+                                <Loader className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))

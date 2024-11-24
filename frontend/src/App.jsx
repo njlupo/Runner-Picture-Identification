@@ -4,6 +4,7 @@ import HomePage from './pages/HomePage';
 import UserPortal from './pages/UserPortal';
 import AdminPortal from './pages/AdminPortal';
 import AthleteSearch from './components/AthleteSearch';
+import EventDetails from './pages/EventsPage';
 
 const App = () => {
   return (
@@ -13,6 +14,7 @@ const App = () => {
         <Route path="/user-portal" element={<UserPortal />} />
         <Route path="/search" element={<AthleteSearch />} />
         <Route path="/admin" element={<AdminPortal />} />
+        <Route path="/admin/events/:id" element={<EventDetails />} />
       </Routes>
     </Router>
   );

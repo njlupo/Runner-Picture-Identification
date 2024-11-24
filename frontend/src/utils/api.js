@@ -1,4 +1,4 @@
-impimport React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Header from '../components/Header';
 import { Button } from '../components/ui/button';
 import { Upload, Plus, X, Loader, Trash2, Search } from 'lucide-react';

@@ -1,16 +1,13 @@
 import express from 'express';
 import { db, storage } from '../config/firebase.js';
-import { deleteMeet } from './meet_delete.js';  // Import the deleteMeet function
+import { deleteMeet } from './meet_delete.js';
 
 const router = express.Router();
 
 const generateSignedUrl = async (storagePath) => {
   try {
-    // Extract bucket name from the storage path
     const [bucketName, ...pathParts] = storagePath.split('/');
     const filePath = pathParts.join('/');
-    
-    // Get bucket with explicit name
     const bucket = storage.bucket(bucketName);
     
     const [url] = await bucket.file(filePath).getSignedUrl({
@@ -27,7 +24,6 @@ const generateSignedUrl = async (storagePath) => {
 
 const processMeetData = async (meetData) => {
   try {
-    // If there's a source file, generate a signed URL for it
     if (meetData.storage?.source_file && meetData.storage?.folder_path) {
       const storagePath = `${meetData.storage.folder_path}/${meetData.storage.source_file}`;
       console.log('Generating signed URL for:', storagePath);
@@ -40,24 +36,16 @@ const processMeetData = async (meetData) => {
   }
 };
 
-const getMeets = async (req, res) => {
+// Get all meets
+router.get('/', async (req, res) => {
   try {
     console.log('Attempting to fetch meets...');
     const meetsRef = db.collection('meet_data_collection');
     const snapshot = await meetsRef.get();
     
-    console.log(`Found ${snapshot.size} meets:`);
     const meets = [];
-
     for (const doc of snapshot.docs) {
       const meetData = doc.data();
-      console.log(`- Meet: ${meetData.meet_info?.name || 'Unknown'}`);
-      console.log(`  Date: ${meetData.meet_info?.date || 'Unknown'}`);
-      console.log(`  Total Athletes: ${meetData.stats?.total_athletes || 0}`);
-      console.log(`  Storage Path: ${meetData.storage?.folder_path || 'None'}`);
-      console.log('---');
-
-      // Process the meet data (generate signed URLs)
       const processedData = await processMeetData(meetData);
       meets.push({
         id: doc.id,
@@ -65,25 +53,17 @@ const getMeets = async (req, res) => {
       });
     }
 
-    // Only send response if we're being called as a route
-    if (res) {
-      res.json(meets);
-    }
+    res.json(meets);
   } catch (error) {
     console.error('Error:', error);
-    if (res) {
-      res.status(500).json({ 
-        error: 'Internal server error', 
-        details: process.env.NODE_ENV === 'development' ? error.message : undefined 
-      });
-    }
+    res.status(500).json({ 
+      error: 'Internal server error', 
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined 
+    });
   }
-};
+});
 
-// GET endpoint for fetching meets
-router.get('/', getMeets);
-
-// DELETE endpoint for removing a meet
+// DELETE a meet
 router.delete('/:meetId', async (req, res) => {
   try {
     const { meetId } = req.params;
@@ -100,10 +80,5 @@ router.delete('/:meetId', async (req, res) => {
     });
   }
 });
-
-// If running directly (node meets.js), just run the fetch function
-if (process.argv[1].endsWith('meets.js')) {
-  getMeets();
-}
 
 export default router;
