@@ -4,20 +4,19 @@
     "type": "module",
     "main": "src/index.js",
     "scripts": {
-      "start": "node src/index.js",
-      "dev": "concurrently \"nodemon src/index.js\" \"python app.py\""
+        "start": "node src/index.js",
+        "dev": "concurrently \"nodemon src/index.js\" \"python app.py\""
     },
     "dependencies": {
-      "concurrently": "^9.1.0",
-      "cors": "^2.8.5",
-      "dotenv": "^16.3.1",
-      "express": "^4.18.2",
-      "firebase-admin": "^11.11.0",
-      "react-router-dom": "^6.28.0",
-      "winston": "^3.11.0"
+        "concurrently": "^9.1.0",
+        "cors": "^2.8.5",
+        "dotenv": "^16.3.1",
+        "express": "^4.18.2",
+        "firebase-admin": "^11.11.0",
+        "react-router-dom": "^6.28.0",
+        "winston": "^3.11.0"
     },
     "devDependencies": {
-      "nodemon": "^3.0.1"
+        "nodemon": "^3.0.1"
     }
-  }
-  
+}

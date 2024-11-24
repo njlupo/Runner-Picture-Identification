@@ -9,10 +9,10 @@ const Header = () => {
   const isHomePage = location.pathname === '/';
 
   return (
-    <header className="bg-[#010000] border-y-2 border-white">
-      <div className="max-w-7xl mx-auto pl-0 pr-6 h-20 flex items-center justify-between">
+    <header className="bg-gradient-to-t from-black to-gray-900 border-y-2 border-white">
+      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
         {/* Back Button */}
-        <div className="w-20 flex justify-start">
+        <div className="w-20">
           {!isHomePage && (
             <Button
               variant="ghost"
@@ -32,12 +32,14 @@ const Header = () => {
             className="hover:bg-transparent relative group"
             onClick={() => navigate('/')}
           >
-            <span className="font-black text-4xl tracking-tight text-white group-hover:text-[#E73725] transition-colors duration-300" 
-                  style={{ 
-                    fontFamily: '"Inter", sans-serif', 
-                    letterSpacing: '-0.05em'
-                  }}>
-              RACE<span className="text-[#E73725]">PHOTO</span>
+            <span
+              className="font-black text-4xl tracking-tight text-white group-hover:text-[#E73725] transition-colors duration-300"
+              style={{
+                fontFamily: '"Inter", sans-serif',
+                letterSpacing: '-0.05em',
+              }}
+            >
+              RACEDAY<span className="text-[#E73725]">PHOTO</span>
             </span>
             <div className="absolute -bottom-1 left-0 w-full h-0.5 bg-white transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300" />
           </Button>
@@ -50,13 +52,11 @@ const Header = () => {
   );
 };
 
-
 const UserPortal = () => {
   return (
     <div className="min-h-screen bg-[#010000]">
       <Header />
       <div className="h-[calc(100vh-80px)] flex flex-col">
-        
         {/* White decorative lines */}
         <div className="w-full h-0.5 bg-white opacity-50" />
         

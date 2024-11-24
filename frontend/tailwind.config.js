@@ -20,7 +20,7 @@ export default {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
       colors: {
-        accent: "#E73725", // Red accent color
+        accent: "#03DAC6",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -35,6 +35,15 @@ export default {
           foreground: "hsl(var(--secondary-foreground))",
         },
       },
+      keyframes: {
+        smoothShimmer: {
+          '0%': { transform: 'translateX(-150%) skewX(-12deg)' },
+          '100%': { transform: 'translateX(50%) skewX(-12deg)' }
+        }
+      },
+      animation: {
+        smoothShimmer: 'smoothShimmer 3s ease-in-out infinite',
+      }
     },
   },
   plugins: [require("tailwindcss-animate")],

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import Header from './Header';
+import Header from './Header'; // Importing the Header component
 import { Card, CardHeader, CardTitle, CardContent } from './ui/card';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
@@ -19,7 +19,6 @@ const AthleteCard = ({ athlete }) => {
   };
 
   return (
-    
     <div className="bg-gray-900/50 backdrop-blur-sm rounded-xl shadow-2xl overflow-hidden border border-gray-800">
       <div className="bg-gray-900/80 px-8 py-8 border-b border-gray-800">
         <h2 className="text-4xl font-bold text-center text-white tracking-tight">
@@ -138,6 +137,9 @@ const AthleteSearch = () => {
 
   return (
     <div className="min-h-screen bg-gray-950 text-gray-200 font-sans antialiased">
+      {/* Header Component */}
+      <Header />
+
       <div className="max-w-7xl mx-auto px-4 py-12">
         <Card className="mb-12 bg-gray-900/50 backdrop-blur-sm border-gray-800">
           <CardHeader className="pb-4">

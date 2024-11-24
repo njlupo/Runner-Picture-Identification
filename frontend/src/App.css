@@ -42,3 +42,24 @@
 .read-the-docs {
   color: #888;
 }
+
+/* Glow animation */
+@keyframes glow {
+  0% {
+    box-shadow: 0 0 5px #E73725, 0 0 10px #E73725, 0 0 15px #E73725, 0 0 20px #E73725;
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 10px #F08E4E, 0 0 20px #F08E4E, 0 0 30px #F08E4E, 0 0 40px #F08E4E;
+    transform: scale(1.05);
+  }
+  100% {
+    box-shadow: 0 0 5px #E73725, 0 0 10px #E73725, 0 0 15px #E73725, 0 0 20px #E73725;
+    transform: scale(1);
+  }
+}
+
+/* Applying the animation to the button */
+.animate-glow {
+  animation: glow 3s ease-in-out infinite;
+}

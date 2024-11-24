@@ -1,37 +1,46 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
-import { Button } from '../components/ui/button';
 import { Camera } from 'lucide-react';
 
 const MosaicSlideshow = () => {
   const navigate = useNavigate();
   const [currentIndices, setCurrentIndices] = useState(Array(8).fill(0));
   
-  // Define filter styles
   const imageFilter = {
     duotone: "grayscale(100%) sepia(20%) brightness(90%)",
     darkContrast: "contrast(120%) brightness(80%) grayscale(50%)",
     vintage: "sepia(30%) brightness(90%) contrast(110%)",
     dramatic: "grayscale(100%) contrast(150%) brightness(70%)",
     moody: "grayscale(80%) brightness(85%) sepia(20%) contrast(110%)",
-    bw: "grayscale(100%) brightness(100%)  contrast(100%)",
+    bw: "grayscale(100%) brightness(100%) contrast(100%)",
     redHighlight: "grayscale(100%) contrast(120%) brightness(90%) hue-rotate(0deg)",
     greenHighlight: "grayscale(100%) contrast(120%) brightness(90%) hue-rotate(120deg)",
     blueHighlight: "grayscale(100%) contrast(120%) brightness(90%) hue-rotate(240deg)",
   };
 
-  const selectedFilter = imageFilter.bw; // Choose your preferred filter
+  const selectedFilter = imageFilter.bw;
 
   const images = [
     ['/images/25.jpg', '/images/2.jpg', '/images/28.jpg'],
-    ['/images/26.jpg', '/images/21.jpg', '/images/19.jpg'], // left bottom
+    ['/images/26.jpg', '/images/21.jpg', '/images/19.jpg'],
     ['/images/24.jpg', '/images/8.jpg', '/images/23.jpg'],
     ['/images/10.jpg', '/images/20.jpg', '/images/1.jpg'],
     ['/images/30.jpg', '/images/14.jpg', '/images/27.jpg'],
     ['/images/16.jpg', '/images/1.jpg', '/images/18.jpg'],
     ['/images/19.jpg', '/images/24.jpg', '/images/3.jpg'],
     ['/images/25.jpg', '/images/22.jpg', '/images/20.jpg']
+  ];
+
+  const panels = [
+    { gridArea: '1 / 1 / 3 / 4', className: 'h-[300px]' },
+    { gridArea: '3 / 1 / 5 / 4', className: 'h-[300px]' },
+    { gridArea: '1 / 4 / 5 / 7', className: 'h-[600px]' },
+    { gridArea: '1 / 7 / 3 / 10', className: 'h-[250px]' },
+    { gridArea: '3 / 7 / 4 / 10', className: 'h-[250px]' },
+    { gridArea: '4 / 7 / 5 / 8', className: 'h-[175px]' },
+    { gridArea: '4 / 8 / 5 / 9', className: 'h-[175px]' },
+    { gridArea: '4 / 9 / 5 / 10', className: 'h-[175px]' }
   ];
 
   useEffect(() => {
@@ -48,28 +57,12 @@ const MosaicSlideshow = () => {
     return () => intervals.forEach(clearInterval);
   }, []);
 
-  const panels = [
-    // Left column
-    { gridArea: '1 / 1 / 3 / 4', className: 'h-[300px]' },   
-    { gridArea: '3 / 1 / 5 / 4', className: 'h-[300px]' },   
-    
-    // Center column
-    { gridArea: '1 / 4 / 5 / 7', className: 'h-[600px]' },   
-    
-    // Right column (modified grid areas)
-    { gridArea: '1 / 7 / 3 / 10', className: 'h-[250px]' },  // Top right - 2 rows
-    { gridArea: '3 / 7 / 4 / 10', className: 'h-[250px]' },  // Middle right - 1 row
-    { gridArea: '4 / 7 / 5 / 8', className: 'h-[175px]' },   
-    { gridArea: '4 / 8 / 5 / 9', className: 'h-[175px]' },   
-    { gridArea: '4 / 9 / 5 / 10', className: 'h-[175px]' }   
-  ];
-
   return (
     <div className="relative flex-1 flex flex-col">
-      {/* Top white margin */}
-      <div className="h-2 bg-white" />
+      <div className="h-0.5 bg-white shadow-[0px_0px_6px_1px_rgba(255,255,255,0.3)]" />
       
       <div className="relative h-[calc(100vh-160px)] flex flex-col items-center justify-center bg-[#E1E1E1]">
+        {/* Photos Grid */}
         <div className="absolute inset-0 grid grid-cols-9 grid-rows-4 gap-0">
           {panels.map((panel, index) => (
             <div
@@ -101,31 +94,49 @@ const MosaicSlideshow = () => {
                   </div>
                 ))}
               </div>
-             
             </div>
           ))}
         </div>
-        
-        {/* Centered Button */}
-        <button
-          onClick={() => navigate('/search')}
-          className="relative z-20 group flex flex-col items-center gap-3 px-6 py-6 
-                     bg-[#E73725] text-white 
-                     hover:bg-[#E73725]/90 transition-all duration-300
-                     font-bold text-2xl tracking-wider
-                     border-2 border-white 
-                     hover:scale-105 hover:shadow-2xl hover:shadow-[#E73725]/25"
-        >
-          <span className="flex items-center gap-3">
-            <Camera className="w-7 h-7 group-hover:scale-110 transition-transform" />
-            SEARCH YOUR NAME 
-          </span>
-          <span className="text-base font-normal opacity-80">TO FIND YOUR PHOTOS</span>
-        </button>
+
+        {/* Button Container with fixed positioning */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="relative z-50">
+            <button
+              onClick={() => navigate('/search')}
+              className="pointer-events-auto relative flex flex-col items-center gap-3 px-8 py-8
+                       text-white rounded
+                       transition-all duration-300
+                       font-bold text-2xl tracking-wider border-2 border-white
+                       hover:scale-110 hover:shadow-lg hover:shadow-[#E73725]/40
+                       active:scale-100 active:shadow-xl active:shadow-[#E73725]/60
+                       [transform-style:preserve-3d]"
+            >
+              {/* Solid background to prevent any transparency */}
+              <div className="absolute inset-0 rounded bg-[#010000]" />
+              
+              {/* Gradient background that stays within bounds */}
+              <div className="absolute inset-0 rounded bg-[#E73725] transition-all duration-300 
+                           group-hover:bg-gradient-to-r group-hover:from-[#E73725] group-hover:to-[#F08E4E]" />
+              
+              {/* Shimmer effect container */}
+              <div className="absolute inset-0 overflow-hidden rounded">
+                <div className="absolute inset-0 w-[200%] -skew-x-12 
+                             bg-gradient-to-r from-transparent via-white/20 to-transparent
+                             animate-[smoothShimmer_3s_ease-in-out_infinite]" />
+              </div>
+              
+              {/* Content */}
+              <span className="relative z-10 flex items-center gap-4">
+                <Camera className="w-8 h-8 group-hover:scale-110 group-hover:rotate-6 transition-transform" />
+                SEARCH YOUR NAME
+              </span>
+              <span className="relative z-10 text-lg font-normal opacity-90">TO FIND YOUR PHOTOS</span>
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Bottom white margin */}
-      <div className="h-2 bg-white" />
+      <div className="h-0.5 bg-white shadow-[0px_0px_6px_1px_rgba(255,255,255,0.3)]" />
     </div>
   );
 };
