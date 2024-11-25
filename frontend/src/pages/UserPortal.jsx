@@ -103,23 +103,23 @@ const MosaicSlideshow = () => {
           <div className="relative z-50">
             <button
               onClick={() => navigate('/search')}
-              className="pointer-events-auto relative flex flex-col items-center gap-3 px-8 py-8
-                       text-white rounded group
+              className="pointer-events-auto relative flex flex-col items-center gap-3 px-7 py-7
+                       text-white rounded-lg group
                        transition-all duration-300
                        font-bold text-2xl tracking-wider border-2 border-white
-                       hover:scale-110 hover:shadow-lg hover:shadow-[#E73725]/40
-                       active:scale-100 active:shadow-xl active:shadow-[#E73725]/60
+                       hover:scale-110 hover:shadow-lg hover:shadow-[#B91C1C]/40
+                       active:scale-100 active:shadow-xl active:shadow-[#B91C1C]/60
                        [transform-style:preserve-3d]"
             >
               {/* Solid background to prevent any transparency */}
-              <div className="absolute inset-0 rounded bg-[#010000]" />
+              <div className="absolute inset-0 rounded-lg bg-[#010000]" />
               
               {/* Gradient background that stays within bounds */}
-              <div className="absolute inset-0 rounded bg-[#E73725] transition-all duration-300 
-                           group-hover:bg-gradient-to-r group-hover:from-[#E73725] group-hover:to-[#F08E4E]" />
+              <div className="absolute inset-0 rounded-lg bg-[#B91C1C] transition-all duration-300 
+                           group-hover:bg-gradient-to-r group-hover:from-[#B91C1C] group-hover:to-[#DC2626]" />
               
               {/* Shimmer effect container */}
-              <div className="absolute inset-0 overflow-hidden rounded">
+              <div className="absolute inset-0 overflow-hidden rounded-lg">
                 <div className="absolute inset-0 w-[200%] -skew-x-12 
                              bg-gradient-to-r from-transparent via-white/20 to-transparent
                              animate-[smoothShimmer_3s_ease-in-out_infinite]" />
@@ -127,7 +127,7 @@ const MosaicSlideshow = () => {
               
               {/* Content */}
               <span className="relative z-10 flex items-center gap-4">
-                <Camera className="w-8 h-8 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300" />
+                <Camera className="w-10 h-10 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300" />
                 SEARCH YOUR NAME
               </span>
               <span className="relative z-10 text-lg font-normal opacity-90">TO FIND YOUR PHOTOS</span>
@@ -143,12 +143,12 @@ const MosaicSlideshow = () => {
 
 const UserPortal = () => {
   return (
-    <div className="min-h-screen bg-[#010000]">
-      <div className="h-20 bg-[#010000]">
+    <div className="min-h-screen bg-[#020619]">
+      <div className="h-20 bg-[[#020619]">
         <Header className="relative" />
       </div>
       <MosaicSlideshow />
-      <div className="h-20 bg-[#010000]" />
+      <div className="h-20 bg-gradient-to-t from-[#03040b] to-[#0e1830] border-t-2 border-white" />
     </div>
   );
 };
