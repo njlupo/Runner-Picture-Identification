@@ -104,7 +104,7 @@ const MosaicSlideshow = () => {
             <button
               onClick={() => navigate('/search')}
               className="pointer-events-auto relative flex flex-col items-center gap-3 px-8 py-8
-                       text-white rounded
+                       text-white rounded group
                        transition-all duration-300
                        font-bold text-2xl tracking-wider border-2 border-white
                        hover:scale-110 hover:shadow-lg hover:shadow-[#E73725]/40
@@ -127,7 +127,7 @@ const MosaicSlideshow = () => {
               
               {/* Content */}
               <span className="relative z-10 flex items-center gap-4">
-                <Camera className="w-8 h-8 group-hover:scale-110 group-hover:rotate-6 transition-transform" />
+                <Camera className="w-8 h-8 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300" />
                 SEARCH YOUR NAME
               </span>
               <span className="relative z-10 text-lg font-normal opacity-90">TO FIND YOUR PHOTOS</span>
