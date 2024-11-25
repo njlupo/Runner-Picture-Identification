@@ -3,18 +3,18 @@ import { db } from '../config/firebase.js';
 
 const router = express.Router();
 
+
+
 // Get picture metadata for a specific meet
 router.get('/:meetId', async (req, res) => {
   try {
     const { meetId } = req.params;
     console.log('Fetching picture metadata for meet:', meetId);
 
-    // Reference to the images collection for this meet
     const imagesRef = db.collection('picture_metadata')
       .doc(meetId)
       .collection('images');
 
-    // Get all images and their metadata
     const imagesSnapshot = await imagesRef.get();
     
     if (imagesSnapshot.empty) {
@@ -43,45 +43,55 @@ router.get('/:meetId', async (req, res) => {
   }
 });
 
-// Update picture metadata
 router.put('/:meetId/:imageId', async (req, res) => {
-  try {
-    const { meetId, imageId } = req.params;
-    const updateData = req.body;
-
-    console.log(`Updating metadata for image ${imageId} in meet ${meetId}`);
-
-    // Reference to the specific image document
-    const imageRef = db.collection('picture_metadata')
-      .doc(meetId)
-      .collection('images')
-      .doc(imageId);
-
-    // Check if document exists
-    const doc = await imageRef.get();
-    if (!doc.exists) {
-      return res.status(404).json({ error: 'Image metadata not found' });
+    try {
+      const { meetId, imageId } = req.params;
+      const updateData = req.body;
+      
+      console.log('Update data received:', updateData);
+      console.log(`Updating/creating metadata for image ${imageId} in meet ${meetId}`);
+  
+      const imageRef = db.collection('picture_metadata')
+        .doc(meetId)
+        .collection('images')
+        .doc(imageId);
+  
+      const doc = await imageRef.get();
+      
+      const baseMetadata = {
+        image_name: updateData.image_name || '',
+        processed: updateData.processed || false,
+        detections: updateData.detections || [],
+        detected_at: updateData.detected_at || null
+      };
+  
+      if (!doc.exists) {
+        await imageRef.set({
+          ...baseMetadata,
+          created_at: new Date().toISOString(),
+          last_updated: new Date().toISOString()
+        });
+      } else {
+        await imageRef.update({
+          ...updateData,
+          last_updated: new Date().toISOString()
+        });
+      }
+  
+      console.log('Successfully updated/created metadata');
+      res.json({
+        message: 'Successfully updated picture metadata',
+        id: imageId
+      });
+  
+    } catch (error) {
+      console.error('Error updating picture metadata:', error);
+      res.status(500).json({
+        error: 'Failed to update picture metadata',
+        details: error.message
+      });
     }
-
-    // Update the document
-    await imageRef.update({
-      ...updateData,
-      last_updated: new Date().toISOString()
-    });
-
-    res.json({
-      message: 'Successfully updated picture metadata',
-      id: imageId
-    });
-
-  } catch (error) {
-    console.error('Error updating picture metadata:', error);
-    res.status(500).json({
-      error: 'Failed to update picture metadata',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
-    });
-  }
-});
+  });
 
 // Delete picture metadata
 router.delete('/:meetId/:imageId', async (req, res) => {

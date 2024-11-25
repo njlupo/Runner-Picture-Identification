@@ -188,20 +188,17 @@ const EditPictureDataTab = ({ eventData }) => {
       setIsSaving(prev => ({ ...prev, [photoIndex]: true }));
 
       const updatedMetadata = {
-        ...photo.metadata,
+        image_name: photo.filename,
         processed: true,
-        detected_at: photo.metadata.detected_at || new Date().toISOString(),
-        detections: [
-          ...(photo.metadata.detections || []),
-          {
-            bib_number: newBib.bib_number,
-            confidence: newBib.confidence
-          }
-        ]
+        detected_at: new Date().toISOString(),
+        detections: [{
+          bib_number: newBib.bib_number,
+          confidence: newBib.confidence || 1.0
+        }]
       };
 
       const response = await fetch(
-        `http://localhost:3001/api/metadata/${eventData.id}/${photo.metadata.id}`,
+        `http://localhost:3001/api/metadata/${eventData.id}/${photo.filename}`,
         {
           method: 'PUT',
           headers: {
@@ -235,119 +232,239 @@ const EditPictureDataTab = ({ eventData }) => {
       });
     }
   };
+  
+  const deleteDetection = async (photoIndex, detectionIndex) => {
+    const photo = photos[photoIndex];
+    const editKey = `${photoIndex}-${detectionIndex}`;
 
-  if (error) {
+    try {
+      setIsSaving(prev => ({ ...prev, [editKey]: true }));
+
+      // Create updated metadata without the deleted detection
+      const updatedMetadata = {
+        ...photo.metadata,
+        detections: photo.metadata.detections.filter((_, idx) => idx !== detectionIndex)
+      };
+
+      // Update processed status if no detections remain
+      if (updatedMetadata.detections.length === 0) {
+        updatedMetadata.processed = false;
+        updatedMetadata.detected_at = null;
+      }
+
+      const response = await fetch(
+        `http://localhost:3001/api/metadata/${eventData.id}/${photo.metadata.id}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(updatedMetadata)
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to delete detection');
+      }
+
+      // Update local state
+      setPhotos(prev => prev.map((p, idx) => 
+        idx === photoIndex ? {
+          ...p,
+          metadata: updatedMetadata
+        } : p
+      ));
+
+    } catch (err) {
+      console.error('Error deleting detection:', err);
+      setError(`Failed to delete detection: ${err.message}`);
+    } finally {
+      setIsSaving(prev => {
+        const newState = { ...prev };
+        delete newState[editKey];
+        return newState;
+      });
+    }
+  };
+
+  const clearAllDetections = async (photoIndex) => {
+    const photo = photos[photoIndex];
+
+    try {
+      setIsSaving(prev => ({ ...prev, [photoIndex]: true }));
+
+      const updatedMetadata = {
+        ...photo.metadata,
+        detections: [],
+        processed: false,
+        detected_at: null
+      };
+
+      const response = await fetch(
+        `http://localhost:3001/api/metadata/${eventData.id}/${photo.metadata.id}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(updatedMetadata)
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to clear detections');
+      }
+
+      setPhotos(prev => prev.map((p, idx) => 
+        idx === photoIndex ? {
+          ...p,
+          metadata: updatedMetadata
+        } : p
+      ));
+
+    } catch (err) {
+      console.error('Error clearing detections:', err);
+      setError(`Failed to clear detections: ${err.message}`);
+    } finally {
+      setIsSaving(prev => {
+        const newState = { ...prev };
+        delete newState[photoIndex];
+        return newState;
+      });
+    }
+  };
+
+
+
+  
+
+
+    if (error) {
+      return (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Error loading data: {error}
+          </AlertDescription>
+        </Alert>
+      );
+    }
+
     return (
-      <Alert variant="destructive">
-        <AlertCircle className="h-4 w-4" />
-        <AlertDescription>
-          Error loading data: {error}
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-
-
-
-  return (
-    <div className="space-y-6">
-      <Card className="bg-gradient-to-br from-gray-900/90 to-gray-800/90 backdrop-blur-sm border border-gray-800/50">
-        <CardHeader className="border-b border-gray-800/50">
-          <CardTitle className="text-xl font-bold text-white tracking-tight">
-            Race Photos & Bib Detection
-          </CardTitle>
-        </CardHeader>
-
-        <CardContent className="pt-6">
-          {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-16">
-              <Loader2 className="w-10 h-10 animate-spin text-blue-500 mb-4" />
-              <p className="text-gray-400 font-medium">Loading photos...</p>
-            </div>
-          ) : photos.length === 0 ? (
-            <div className="text-center py-16">
-              <p className="text-gray-400">No photos available</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {photos.map((photo, photoIndex) => (
-                <Card key={photoIndex} className="relative overflow-hidden bg-gradient-to-br from-gray-800/90 to-gray-900/90 border-gray-700/50 hover:border-blue-500/50 transition-all duration-300 group">
-                  <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-transparent to-transparent opacity-80 z-10" />
-                  
-                  <CardContent className="p-5 relative z-20">
-                    {/* Image Container */}
-                    <div className="relative mb-5 rounded-lg overflow-hidden bg-gray-900/50 border border-gray-700/50">
-                      <div className="relative pt-[75%]"> {/* 4:3 Aspect Ratio */}
-                        <img
-                          src={photo.url}
-                          alt={photo.filename}
-                          className="absolute inset-0 w-full h-full object-contain bg-black/50"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-5">
-                      {/* Image Details with Sporty Design */}
-                      <div>
-                        <h3 className="font-bold text-white text-lg mb-2 flex items-center">
-                          <div className="w-1 h-6 bg-blue-500 mr-2" />
-                          Image Details
-                        </h3>
-                        <div className="bg-black/30 rounded-lg p-3 space-y-1.5 border border-gray-800">
-                          <p className="text-sm text-gray-300">
-                            <span className="text-gray-500 font-medium">Filename:</span> {photo.filename}
-                          </p>
-                          <p className="text-sm text-gray-300">
-                            <span className="text-gray-500 font-medium">Uploaded:</span> {new Date(photo.uploaded_at).toLocaleString()}
-                          </p>
+      <div className="space-y-6">
+        <Card className="bg-gradient-to-br from-gray-900/90 to-gray-800/90 backdrop-blur-sm border border-gray-800/50">
+          <CardHeader className="border-b border-gray-800/50">
+            <CardTitle className="text-xl font-bold text-white tracking-tight">
+              Race Photos & Bib Detection
+            </CardTitle>
+          </CardHeader>
+    
+          <CardContent className="pt-6">
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center py-16">
+                <Loader2 className="w-10 h-10 animate-spin text-blue-500 mb-4" />
+                <p className="text-gray-400 font-medium">Loading photos...</p>
+              </div>
+            ) : photos.length === 0 ? (
+              <div className="text-center py-16">
+                <p className="text-gray-400">No photos available</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {photos.map((photo, photoIndex) => (
+                  <Card key={photoIndex} className="relative overflow-hidden bg-gradient-to-br from-gray-800/90 to-gray-900/90 border-gray-700/50 hover:border-blue-500/50 transition-all duration-300 group">
+                    <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-transparent to-transparent opacity-80 z-10" />
+                    
+                    <CardContent className="p-5 relative z-20">
+                      {/* Image Container */}
+                      <div className="relative mb-5 rounded-lg overflow-hidden bg-gray-900/50 border border-gray-700/50">
+                        <div className="relative pt-[75%]">
+                          <img
+                            src={photo.url}
+                            alt={photo.filename}
+                            className="absolute inset-0 w-full h-full object-contain bg-black/50"
+                          />
                         </div>
                       </div>
-
-                      {/* Detection Info with Sporty Design */}
-                      <div>
-                        <div className="flex justify-between items-center mb-3">
-                          <h4 className="font-bold text-white text-lg flex items-center">
+    
+                      <div className="space-y-5">
+                        {/* Image Details */}
+                        <div>
+                          <h3 className="font-bold text-white text-lg mb-2 flex items-center">
                             <div className="w-1 h-6 bg-blue-500 mr-2" />
-                            Bib Detection
-                          </h4>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => startAddingBib(photoIndex)}
-                            disabled={addingBib[photoIndex]}
-                            className="bg-blue-600/20 border-blue-500/50 hover:bg-blue-500 hover:text-white transition-colors"
-                          >
-                            <Plus className="w-4 h-4 mr-1.5" />
-                            Add Bib
-                          </Button>
+                            Image Details
+                          </h3>
+                          <div className="bg-black/30 rounded-lg p-3 space-y-1.5 border border-gray-800">
+                            <p className="text-sm text-gray-300">
+                              <span className="text-gray-500 font-medium">Filename:</span> {photo.filename}
+                            </p>
+                            <p className="text-sm text-gray-300">
+                              <span className="text-gray-500 font-medium">Uploaded:</span> {new Date(photo.uploaded_at).toLocaleString()}
+                            </p>
+                          </div>
                         </div>
-                        
-                        <div className="space-y-3">
-                          {/* Status Info */}
-                          <div className="bg-black/30 rounded-lg p-3 border border-gray-800">
-                            <div className="flex items-center justify-between mb-2">
-                              <span className="text-gray-500 font-medium text-sm">Status</span>
-                              <span className={`text-sm px-2 py-0.5 rounded ${
-                                photo.metadata.processed 
-                                  ? 'bg-green-500/20 text-green-400 border border-green-500/30' 
-                                  : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
-                              }`}>
-                                {photo.metadata.processed ? 'Processed' : 'Pending'}
-                              </span>
+    
+                        {/* Detection Info */}
+                        <div>
+                          <div className="flex justify-between items-center mb-3">
+                            <h4 className="font-bold text-white text-lg flex items-center">
+                              <div className="w-1 h-6 bg-blue-500 mr-2" />
+                              Bib Detection
+                            </h4>
+                            <div className="flex gap-2">
+                              {photo.metadata.detections?.length > 0 && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => clearAllDetections(photoIndex)}
+                                  disabled={isSaving[photoIndex]}
+                                  className="bg-red-600/20 border-red-500/50 hover:bg-red-500 hover:text-white transition-colors"
+                                >
+                                  {isSaving[photoIndex] ? (
+                                    <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
+                                  ) : (
+                                    <X className="w-4 h-4 mr-1.5" />
+                                  )}
+                                  Clear All
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => startAddingBib(photoIndex)}
+                                disabled={addingBib[photoIndex]}
+                                className="bg-blue-600/20 border-blue-500/50 hover:bg-blue-500 hover:text-white transition-colors"
+                              >
+                                <Plus className="w-4 h-4 mr-1.5" />
+                                Add Bib
+                              </Button>
                             </div>
-                            {photo.metadata.detected_at && (
-                              <div className="flex items-center justify-between">
-                                <span className="text-gray-500 font-medium text-sm">Detected</span>
-                                <span className="text-sm text-gray-300">
-                                  {new Date(photo.metadata.detected_at).toLocaleString()}
-                                </span>
-                              </div>
-                            )}
                           </div>
                           
-                          {/* Add Bib Form */}
                           <div className="space-y-3">
+                            {/* Status Info */}
+                            <div className="bg-black/30 rounded-lg p-3 border border-gray-800">
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="text-gray-500 font-medium text-sm">Status</span>
+                                <span className={`text-sm px-2 py-0.5 rounded ${
+                                  photo.metadata.processed 
+                                    ? 'bg-green-500/20 text-green-400 border border-green-500/30' 
+                                    : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                                }`}>
+                                  {photo.metadata.processed ? 'Processed' : 'Pending'}
+                                </span>
+                              </div>
+                              {photo.metadata.detected_at && (
+                                <div className="flex items-center justify-between">
+                                  <span className="text-gray-500 font-medium text-sm">Detected</span>
+                                  <span className="text-sm text-gray-300">
+                                    {new Date(photo.metadata.detected_at).toLocaleString()}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+    
+                            {/* Add Bib Form */}
                             {addingBib[photoIndex] && (
                               <div className="bg-blue-900/20 border border-blue-500/30 p-4 rounded-lg">
                                 <div className="space-y-3">
@@ -398,12 +515,12 @@ const EditPictureDataTab = ({ eventData }) => {
                                 </div>
                               </div>
                             )}
-                            
+    
                             {/* Detections List */}
                             {photo.metadata.detections?.map((detection, detectionIndex) => {
                               const isEditing = editingState[`${photoIndex}-${detectionIndex}`];
                               const isSavingThis = isSaving[`${photoIndex}-${detectionIndex}`];
-
+    
                               return (
                                 <div 
                                   key={detectionIndex} 
@@ -470,14 +587,24 @@ const EditPictureDataTab = ({ eventData }) => {
                                           </span>
                                         </div>
                                       </div>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        onClick={() => startEditing(photoIndex, detectionIndex)}
-                                        className="hover:bg-blue-500/20"
-                                      >
-                                        <Edit2 className="w-4 h-4" />
-                                      </Button>
+                                      <div className="flex gap-1">
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => startEditing(photoIndex, detectionIndex)}
+                                          className="hover:bg-blue-500/20"
+                                        >
+                                          <Edit2 className="w-4 h-4" />
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => deleteDetection(photoIndex, detectionIndex)}
+                                          className="hover:bg-red-500/20 text-red-400 hover:text-red-300"
+                                        >
+                                          <X className="w-4 h-4" />
+                                        </Button>
+                                      </div>
                                     </div>
                                   )}
                                 </div>
@@ -486,30 +613,28 @@ const EditPictureDataTab = ({ eventData }) => {
                           </div>
                         </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Debug Section */}
-      <div className="text-sm text-gray-500">
-        Debug Info:
-        <pre className="mt-2 p-4 bg-gray-800/50 rounded-lg overflow-auto font-mono text-xs">
-          {JSON.stringify({
-            eventId: eventData?.id,
-            photoCount: photos.length,
-            photosWithMetadata: photos.filter(p => p.metadata).length,
-            currentlyEditing: Object.keys(editingState).length > 0 ? editingState : 'none',
-            currentlyAddingBib: Object.keys(addingBib).length > 0 ? addingBib : 'none'
-          }, null, 2)}
-        </pre>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+    
+        <div className="text-sm text-gray-500">
+          Debug Info:
+          <pre className="mt-2 p-4 bg-gray-800/50 rounded-lg overflow-auto font-mono text-xs">
+            {JSON.stringify({
+              eventId: eventData?.id,
+              photoCount: photos.length,
+              photosWithMetadata: photos.filter(p => p.metadata).length,
+              currentlyEditing: Object.keys(editingState).length > 0 ? editingState : 'none',
+              currentlyAddingBib: Object.keys(addingBib).length > 0 ? addingBib : 'none'
+            }, null, 2)}
+          </pre>
+        </div>
       </div>
-    </div>
-  );
-};
+    );
+  };
 
 export default EditPictureDataTab;
