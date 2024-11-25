@@ -9,6 +9,7 @@ import { ArrowLeft, Calendar, Users } from 'lucide-react';
 import EntriesTab from './tabs/EntriesTab';
 import PhotosTab from './tabs/PhotosTab';
 import DetailsTab from './tabs/DetailsTab';
+import EditPictureDataTab from './tabs/EditPictureData';
 
 const EventDetails = () => {
   const { id } = useParams();
@@ -163,6 +164,12 @@ const EventDetails = () => {
               >
                 Details
               </TabsTrigger>
+              <TabsTrigger 
+                value="edit-picture-data"
+                className="flex-1 sm:flex-none px-8 rounded-xl h-10 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-blue-700 data-[state=active]:text-white transition-all duration-300"
+              >
+                Edit Picture Data
+              </TabsTrigger>
             </TabsList>
 
             <div className="relative">
@@ -177,6 +184,10 @@ const EventDetails = () => {
 
               <TabsContent value="details">
                 <DetailsTab eventData={eventData} />
+              </TabsContent>
+
+              <TabsContent value="edit-picture-data">
+                <EditPictureDataTab eventData={eventData} />
               </TabsContent>
             </div>
           </Tabs>

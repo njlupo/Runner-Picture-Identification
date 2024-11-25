@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import athletesRouter from './routes/athletes.js';
 import meetsRouter from './routes/meets.js';
 import singleMeetRouter from './routes/single_meet_data.js';
+import editPictureDataRouter from './routes/edit_picture_data.js';
 
 // Load environment variables
 dotenv.config();
@@ -13,7 +14,7 @@ const app = express();
 // Configure CORS
 app.use(cors({
   origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
-  methods: ['GET', 'POST', 'DELETE'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE'], // Add PUT
   credentials: true
 }));
 
@@ -28,6 +29,7 @@ app.get('/health', (req, res) => {
 app.use('/api/athletes', athletesRouter);
 app.use('/api/meets', meetsRouter);
 app.use('/api/meet', singleMeetRouter);
+app.use('/api/metadata', editPictureDataRouter);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
