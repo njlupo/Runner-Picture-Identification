@@ -1,12 +1,14 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from './ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, LogOut } from 'lucide-react';
+import { AuthContext } from './auth/AuthComponents';
 
 const Header = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isHomePage = location.pathname === '/';
+  const { user, logOut } = useContext(AuthContext);
 
   return (
     <header className="bg-gradient-to-t from-[#000000] to-[#112049] border-y-2 border-white">
@@ -45,8 +47,18 @@ const Header = () => {
           </Button>
         </div>
 
-        {/* Maintain symmetry with an empty div */}
-        <div className="w-20" />
+        {/* Auth Section */}
+        <div className="w-20 flex justify-end">
+          {user && (
+            <Button
+              onClick={logOut}
+              variant="ghost"
+              className="text-white hover:text-[#B91C1C] transition-colors duration-300 flex items-center gap-2"
+            >
+              <LogOut className="h-5 w-5" />
+            </Button>
+          )}
+        </div>
       </div>
     </header>
   );
