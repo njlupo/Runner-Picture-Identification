@@ -25,9 +25,9 @@ const App = () => {
           <Route 
             path="/search" 
             element={
-              <PrivateRoute>
+              
                 <AthleteSearch />
-              </PrivateRoute>
+             
             } 
           />
           <Route 

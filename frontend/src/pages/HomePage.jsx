@@ -32,17 +32,20 @@ const HomePage = () => {
     <div className="min-h-screen bg-gray-950/50">
       <Header />
       
-      {/* Hero Section */}
-      <div className="relative">
-        <div className="absolute inset-0 bg-gradient-to-r from-gray-900 to-transparent z-10" />
-        <div className="absolute inset-0 bg-[url('/images/hero.jpg')] bg-cover bg-center" />
+    
+      <div className="relative h-[600px]">
+        {/* Background Image */}
+        <div className="absolute inset-0 bg-[url('/images/track.jpg')] bg-cover bg-center" style={{ backgroundPosition: '50% 30%' }} />
         
-        <div className="relative z-20 max-w-7xl mx-auto px-4 py-24">
+        {/* Enhanced Gradient Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-r from-gray-900/95 via-gray-900/70 to-transparent" />
+        
+        <div className="relative z-20 h-full max-w-7xl mx-auto px-4 flex items-center">
           <div className="max-w-2xl">
-            <h1 className="text-5xl font-bold text-white mb-6">
+            <h1 className="text-5xl font-bold text-white mb-6 tracking-tight">
               Capture Your Racing Moments
             </h1>
-            <p className="text-xl text-gray-300 mb-8">
+            <p className="text-xl text-gray-200 mb-8 leading-relaxed">
               Professional race photography made accessible. Find and purchase high-quality photos from your latest events.
             </p>
             <div className="flex gap-4">

@@ -27,28 +27,29 @@
     --radius: 0.5rem;
   }
 
-  /* Dark Mode Colors */
-  .dark {
-    --background: 0 0% 0%; /* Black 010000 */
-    --foreground: 0 0% 100%; /* White */
-    --card: 0 0% 5%; /* Slightly lighter black */
-    --card-foreground: 0 0% 100%;
-    --popover: 0 0% 5%;
-    --popover-foreground: 0 0% 100%;
-    --primary: 0 0% 100%; /* White */
-    --primary-foreground: 0 0% 0%;
-    --secondary: 0 0% 15%; /* Dark gray */
-    --secondary-foreground: 0 0% 100%;
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 88%; /* Light gray E1E1E1 */
-    --accent: 4 79% 53%; /* Red E73725 */
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 20%;
-    --input: 0 0% 5%;
-    --ring: 4 79% 53%; /* Red E73725 */
-  }
+ /* Dark Mode Colors */
+.dark {
+  --background: 0 0% 0%; /* Black 010000 */
+  --foreground: 0 0% 100%; /* White */
+  --card: 0 0% 5%; /* Slightly lighter black */
+  --card-foreground: 0 0% 100%;
+  --popover: 0 0% 5%;
+  --popover-foreground: 0 0% 100%;
+  --primary: 0 0% 100%; /* White */
+  --primary-foreground: 0 0% 0%;
+  --secondary: 0 0% 15%; /* Dark gray */
+  --secondary-foreground: 0 0% 100%;
+  --muted: 0 0% 15%;
+  --muted-foreground: 0 0% 88%; /* Light gray E1E1E1 */
+  --accent: 0 86% 36%; /* Red B91C1C */
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 20%;
+  --input: 0 0% 5%;
+  --ring: 0 86% 36%; /* Red B91C1C */
+}
+
 }
 
 @layer base {
