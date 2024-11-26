@@ -1,14 +1,36 @@
-import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from './ui/button';
-import { ArrowLeft, LogOut } from 'lucide-react';
+import { ArrowLeft, User } from 'lucide-react';
 import { AuthContext } from './auth/AuthComponents';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const Header = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isHomePage = location.pathname === '/';
   const { user, logOut } = useContext(AuthContext);
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+
+  const handleLogout = async () => {
+    await logOut();
+    setShowLogoutDialog(false);
+  };
 
   return (
     <header className="bg-gradient-to-t from-[#000000] to-[#112049] border-y-2 border-white">
@@ -47,16 +69,53 @@ const Header = () => {
           </Button>
         </div>
 
-        {/* Auth Section */}
+        {/* User Menu */}
         <div className="w-20 flex justify-end">
           {user && (
-            <Button
-              onClick={logOut}
-              variant="ghost"
-              className="text-white hover:text-[#B91C1C] transition-colors duration-300 flex items-center gap-2"
-            >
-              <LogOut className="h-5 w-5" />
-            </Button>
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-white hover:text-[#B91C1C] transition-colors duration-300"
+                  >
+                    <User className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem className="text-sm text-gray-300 cursor-default border-b border-gray-600 pb-2 mb-1">
+                    {user.email}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-red-400 cursor-pointer hover:text-red-300"
+                    onClick={() => setShowLogoutDialog(true)}
+                  >
+                    Logout
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure you want to logout?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      You will need to login again to access your account.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={handleLogout}
+                      className="bg-red-500 hover:bg-red-600"
+                    >
+                      Logout
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </>
           )}
         </div>
       </div>
