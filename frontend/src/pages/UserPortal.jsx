@@ -127,7 +127,7 @@ const MosaicSlideshow = () => {
               
               {/* Content */}
               <span className="relative z-10 flex items-center gap-4">
-                <Camera className="w-10 h-10 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300" />
+                <Camera className="w-10 h-8 group-hover:scale-110 group-hover:rotate-6 transition-transform duration-300" />
                 SEARCH YOUR NAME
               </span>
               <span className="relative z-10 text-lg font-normal opacity-90">TO FIND YOUR PHOTOS</span>
@@ -148,7 +148,7 @@ const UserPortal = () => {
         <Header className="relative" />
       </div>
       <MosaicSlideshow />
-      <div className="h-20 bg-gradient-to-t from-[#03040b] to-[#0e1830] border-t-2 border-white" />
+      <div className="h-20 bg-[[#020619]" />
     </div>
   );
 };

@@ -7,6 +7,7 @@ import UserPortal from './pages/UserPortal';
 import AdminPortal from './pages/AdminPortal';
 import AthleteSearch from './components/AthleteSearch';
 import EventDetails from './pages/EventsPage';
+import './styles/global.css';
 
 const App = () => {
   return (

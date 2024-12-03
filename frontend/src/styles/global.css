@@ -1,0 +1,159 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Default Light Mode Colors */
+  :root {
+    --background: 0 0% 100%; /* White (#FFFFFF) */
+    --foreground: 0 0% 0%; /* Black (#010000) */
+    --card: 0 0% 100%; /* White (#FFFFFF) */
+    --card-foreground: 0 0% 0%; /* Black (#010000) */
+    --popover: 0 0% 100%; /* White (#FFFFFF) */
+    --popover-foreground: 0 0% 0%; /* Black (#010000) */
+    --primary: 0 0% 0%; /* Black (#010000) */
+    --primary-foreground: 0 0% 100%; /* White (#FFFFFF) */
+    --secondary: 0 0% 88%; /* Light Gray (#E1E1E1) */
+    --secondary-foreground: 0 0% 0%; /* Black (#010000) */
+    --muted: 0 0% 88%; /* Light Gray (#E1E1E1) */
+    --muted-foreground: 0 0% 40%; /* Darker Gray (#666666) */
+    --accent: 4 79% 53%; /* Red (#E73725) */
+    --accent-foreground: 0 0% 100%; /* White (#FFFFFF) */
+    --destructive: 0 84% 60%; /* Bright Red (#FF453A) */
+    --destructive-foreground: 0 0% 100%; /* White (#FFFFFF) */
+    --border: 0 0% 88%; /* Light Gray (#E1E1E1) */
+    --input: 0 0% 88%; /* Light Gray (#E1E1E1) */
+    --ring: 4 79% 53%; /* Red (#E73725) */
+    --radius: 0.5rem; /* Radius for rounded corners */
+  }
+
+  /* Dark Mode Colors */
+  .dark {
+    --background: 0 0% 0%; /* Black (#010000) */
+    --foreground: 0 0% 100%; /* White (#FFFFFF) */
+    --card: 0 0% 5%; /* Very Dark Gray (#0D0D0D) */
+    --card-foreground: 0 0% 100%; /* White (#FFFFFF) */
+    --popover: 0 0% 5%; /* Very Dark Gray (#0D0D0D) */
+    --popover-foreground: 0 0% 100%; /* White (#FFFFFF) */
+    --primary: 0 0% 100%; /* White (#FFFFFF) */
+    --primary-foreground: 0 0% 0%; /* Black (#010000) */
+    --secondary: 0 0% 15%; /* Dark Gray (#262626) */
+    --secondary-foreground: 0 0% 100%; /* White (#FFFFFF) */
+    --muted: 0 0% 15%; /* Dark Gray (#262626) */
+    --muted-foreground: 0 0% 88%; /* Light Gray (#E1E1E1) */
+    --accent: 0 86% 36%; /* Deep Red (#B91C1C) */
+    --accent-foreground: 0 0% 100%; /* White (#FFFFFF) */
+    --destructive: 0 84% 60%; /* Bright Red (#FF453A) */
+    --destructive-foreground: 0 0% 100%; /* White (#FFFFFF) */
+    --border: 0 0% 20%; /* Very Dark Gray (#333333) */
+    --input: 0 0% 5%; /* Very Dark Gray (#0D0D0D) */
+    --ring: 0 86% 36%; /* Deep Red (#B91C1C) */
+  }
+
+  /* global.css */
+
+/* General Layout */
+.min-h-screen {
+  min-height: 100vh;
+  background: linear-gradient(to bottom, #000000, #112049);
+  color: #e5e7eb; /* Gray-200 */
+}
+
+.max-w-7xl {
+  max-width: 80rem; /* Tailwind's default */
+}
+
+.text-center {
+  text-align: center;
+}
+
+/* Card Styles */
+.card {
+  background: rgba(17, 32, 73, 0.9);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(72, 72, 72, 0.5); /* Gray-800/50 */
+  border-radius: 0.5rem;
+}
+
+/* Search Form */
+.form-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #d1d5db; /* Gray-300 */
+}
+
+.form-input {
+  background: rgba(17, 32, 73, 0.2); /* Gray-900/50 */
+  border: 1px solid rgba(55, 65, 81, 0.5); /* Gray-700/50 */
+  color: white;
+  padding: 0.5rem;
+  width: 100%;
+  border-radius: 0.25rem;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.form-input:focus {
+  border-color: #6366f1; /* Indigo-500 */
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2); /* Indigo-500/20 */
+}
+
+/* Button Styles */
+.btn-primary {
+  background-color: #6366f1; /* Indigo-600 */
+  color: white;
+  font-weight: 600;
+  padding: 1.5rem 0;
+  width: 100%;
+  text-align: center;
+  transition: all 0.3s ease;
+}
+
+.btn-primary:hover {
+  background-color: #4f46e5; /* Indigo-700 */
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+}
+
+.error-alert {
+  padding: 1rem;
+  background: rgba(185, 28, 28, 0.5); /* Red-900/50 */
+  border: 1px solid #b91c1c; /* Red-800 */
+  color: #f87171; /* Red-200 */
+  border-radius: 0.375rem;
+}
+
+.result-card {
+  padding: 1rem;
+  background: rgba(31, 41, 55, 0.5); /* Gray-900/30 */
+  border: 1px solid rgba(72, 72, 72, 0.5); /* Gray-800/50 */
+  border-radius: 0.375rem;
+}
+
+.meet-section {
+  background: rgba(31, 41, 55, 0.3);
+  border: 1px solid rgba(72, 72, 72, 0.5);
+  border-radius: 0.375rem;
+  overflow: hidden;
+}
+
+.meet-title {
+  padding: 1rem;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #e5e7eb;
+}
+
+.no-results {
+  margin-top: 3rem;
+  text-align: center;
+  color: rgba(156, 163, 175, 1); /* Gray-400 */
+}
+
+}
+
+
+
