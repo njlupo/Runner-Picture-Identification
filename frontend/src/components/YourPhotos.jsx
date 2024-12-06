@@ -154,7 +154,7 @@ const YourPhotos = ({ showOnlyBanner = false, showOnlyContent = false }) => {
             </div>
 
             <div className="flex flex-col gap-4">
-              <h2 className="text-6xl font-bold text-white leading-tight">
+              <h2 className="text-4xl font-bold text-white leading-tight">
                 {athleteName}
               </h2>
               <div className="flex items-center gap-3">

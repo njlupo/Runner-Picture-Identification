@@ -11,6 +11,7 @@ import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import YourPhotos from './YourPhotos';
+import SubscriptionInfo from './ui/subscription-info';
 import PhotoGrid from './PhotoGrid';
 
 import { Loader2, ImageOff, UserCircle, ArrowLeft, ChevronDown, ChevronUp, X, Info } from 'lucide-react';
@@ -191,14 +192,6 @@ const SearchForm = ({ type, onSearch, loading }) => {
     teamName: ''
   });
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setSearchParams(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
     onSearch({
@@ -207,9 +200,10 @@ const SearchForm = ({ type, onSearch, loading }) => {
       team_name: searchParams.teamName
     });
   };
+
   return (
     <form onSubmit={handleSubmit} className="w-full max-w-2xl">
-      <div className="bg-gray-900/40 backdrop-blur-sm rounded-lg p-6 shadow-xl">
+       <div className="bg-gray-900/60 backdrop-blur-sm rounded-lg p-6 shadow-xl border border-gray-800/30">
         <h2 className="text-2xl font-bold text-white mb-6 text-center">
           {type === 'athlete' ? 'Find Athlete Photos' : 'Find Team Photos'}
         </h2>
@@ -260,7 +254,6 @@ const SearchForm = ({ type, onSearch, loading }) => {
     </form>
   );
 };
-
 
 const ResultCard = ({ result, onAthleteSelect }) => {
   const [expandedMeets, setExpandedMeets] = useState(new Set([0]));
@@ -491,170 +484,184 @@ const PhotoSearch = () => {
             </TabsList>
           </div>
         </div>
-
-        <div className={`relative h-[350px] transition-all duration-300`}>
-          <div 
-            className="absolute inset-0 bg-cover bg-center transition-all duration-500"
-            style={{ backgroundImage: `url('/images/track.jpg')` }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#020619]/95 via-[#020619]/70 to-transparent" />
-          <div className="absolute inset-0 border-b border-white shadow-[0px_0px_6px_1px_rgba(255,255,255,0.3)]" />
-          
-          <div className="relative z-10 h-full max-w-7xl mx-auto px-4">
-            {activeTab === 'your-photos' ? (
-              <YourPhotos showOnlyBanner={true} />
-            ) : (
-              <>
-                {results.length > 0 ? (
-                  <div className="flex items-center h-full">
-                    <Button 
-                      onClick={() => {
-                        setResults([]);
-                        setError('');
-                      }}
-                      className="absolute top-4 right-4 p-2 bg-gray-800/50 hover:bg-gray-800/70 rounded-full"
-                    >
-                      <X className="h-6 w-6 text-gray-300" />
-                    </Button>
-                    
-                    {activeTab === 'athlete' ? (
-                      <div className="flex items-center gap-12 pl-4">
-                        <div className="w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#dadadc] to-[#181aba]">
-                          <div className="relative w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#a3a0a0] to-[#17216b] shadow-lg">
-                            <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/40 via-transparent to-transparent"></div>
-                            <div className="w-52 h-52 rounded-full overflow-hidden bg-gray-800 flex items-center justify-center shadow-xl ring-4 ring-gray-900/20">
-                              {getProfilePhoto(results[0]) ? (
-                                <img 
-                                  src={getProfilePhoto(results[0])} 
-                                  alt="Profile" 
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <UserCircle className="w-28 h-28 text-gray-600" />
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col gap-4">
-                          <h2 className="text-6xl font-bold text-white leading-tight">
-                            {results[0]?.personal_info.first_name} {results[0]?.personal_info.last_name}
-                          </h2>
-                          <div className="flex items-center gap-3">
-                            <span className="text-2xl text-gray-400">|</span>
-                            <p className="text-2xl text-gray-300 font-medium">
-                              {results[0]?.team_info?.team_name || results[0]?.team_name || 'Unknown Team'}
-                            </p>
-                          </div>
-                          <div>
-                            <button
-                              onClick={() => {
-                                setSelectedAthleteId(results[0]?.doc_id);
-                                setSelectedAthleteName(`${results[0]?.personal_info.first_name} ${results[0]?.personal_info.last_name}`);
-                                setShowSubscription(true);
-                              }}
-                              className="pointer-events-auto relative flex items-center px-12 py-3
-                                       text-white rounded-md group
-                                       transition-all duration-300
-                                       font-bold text-lg tracking-wider border-2 border-[#c3c2c2]
-                                       hover:scale-105 hover:shadow-lg hover:shadow-[#881313]/40
-                                       active:scale-100 active:shadow-xl active:shadow-[#790f0f]/60
-                                       [transform-style:preserve-3d]"
-                            >
-                              <div className="absolute inset-0 rounded-md bg-[#010000]" />
-                              <div className="absolute inset-0 rounded-md bg-[#980000] transition-all duration-300 
-                                           group-hover:bg-gradient-to-r group-hover:from-[#ff0505] group-hover:to-[#2b0303]" />
-                              <div className="absolute inset-0 overflow-hidden rounded-md">
-                                <div className="absolute inset-0 w-[200%] -skew-x-12 
-                                             bg-gradient-to-r from-transparent via-white/20 to-transparent
-                                             animate-[smoothShimmer_3s_ease-in-out_infinite]" />
+  
+        <div className="relative">
+          {/* Banner container - dynamically adjust height */}
+          <div className={`relative ${((activeTab === 'your-photos' && user) || results.length > 0) ? 'h-[300px]' : 'h-[500px]'} transition-all duration-300`}>
+            {/* Background image */}
+            <div 
+              className="absolute inset-0 bg-cover bg-center transition-all duration-500"
+              style={{ backgroundImage: `url('/images/track.jpg')` }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#020619]/95 via-[#020619]/70 to-transparent" />
+            <div className="absolute inset-0 border-b border-black shadow-[0px_0px_6px_1px_rgba(255,255,255,0.3)]" />
+            
+            {/* Content container */}
+            <div className="relative z-10 h-full max-w-7xl mx-auto px-4">
+              {activeTab === 'your-photos' ? (
+                <YourPhotos showOnlyBanner={true} />
+              ) : (
+                <>
+                  {results.length > 0 ? (
+                    <div className="flex items-center h-full">
+                      <Button 
+                        onClick={() => {
+                          setResults([]);
+                          setError('');
+                        }}
+                        className="absolute top-4 right-4 p-2 bg-gray-800/50 hover:bg-gray-800/70 rounded-full"
+                      >
+                        <X className="h-6 w-6 text-gray-300" />
+                      </Button>
+                      
+                      {activeTab === 'athlete' ? (
+                        <div className="flex items-center gap-12 pl-4">
+                          <div className="w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#dadadc] to-[#181aba]">
+                            <div className="relative w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#a3a0a0] to-[#17216b] shadow-lg">
+                              <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/40 via-transparent to-transparent"></div>
+                              <div className="w-52 h-52 rounded-full overflow-hidden bg-gray-800 flex items-center justify-center shadow-xl ring-4 ring-gray-900/20">
+                                {getProfilePhoto(results[0]) ? (
+                                  <img 
+                                    src={getProfilePhoto(results[0])} 
+                                    alt="Profile" 
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <UserCircle className="w-28 h-28 text-gray-600" />
+                                )}
                               </div>
-                              <span className="relative z-10">
-                                Subscribe for $10/season
-                              </span>
-                            </button>
+                            </div>
                           </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-12 pl-4">
-                        <div className="w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#dadadc] to-[#181aba]">
-                          <div className="relative w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#a3a0a0] to-[#17216b] shadow-lg">
-                            <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/40 via-transparent to-transparent"></div>
-                            <div className="w-52 h-52 rounded-full overflow-hidden bg-gray-800 flex items-center justify-center shadow-xl ring-4 ring-gray-900/20">
-                              {getTeamProfilePhoto(results) ? (
-                                <img 
-                                  src={getTeamProfilePhoto(results)} 
-                                  alt="Team Profile" 
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <UserCircle className="w-28 h-28 text-gray-600" />
-                              )}
+  
+                          <div className="flex flex-col gap-4">
+                            <h2 className="text-4xl font-bold text-white leading-tight">
+                              {results[0]?.personal_info.first_name} {results[0]?.personal_info.last_name}
+                            </h2>
+                            <div className="flex items-center gap-3">
+                              <span className="text-2xl text-gray-400">|</span>
+                              <p className="text-2xl text-gray-300 font-medium">
+                                {results[0]?.team_info?.team_name || results[0]?.team_name || 'Unknown Team'}
+                              </p>
+                            </div>
+                            <div>
+                              <button
+                                onClick={() => {
+                                  setSelectedAthleteId(results[0]?.doc_id);
+                                  setSelectedAthleteName(`${results[0]?.personal_info.first_name} ${results[0]?.personal_info.last_name}`);
+                                  setShowSubscription(true);
+                                }}
+                                className="pointer-events-auto relative flex items-center px-12 py-3
+                                         text-white rounded-md group
+                                         transition-all duration-300
+                                         font-bold text-lg tracking-wider border-2 border-[#c3c2c2]
+                                         hover:scale-105 hover:shadow-lg hover:shadow-[#881313]/40
+                                         active:scale-100 active:shadow-xl active:shadow-[#790f0f]/60
+                                         [transform-style:preserve-3d]"
+                              >
+                                <div className="absolute inset-0 rounded-md bg-[#010000]" />
+                                <div className="absolute inset-0 rounded-md bg-[#980000] transition-all duration-300 
+                                             group-hover:bg-gradient-to-r group-hover:from-[#ff0505] group-hover:to-[#2b0303]" />
+                                <div className="absolute inset-0 overflow-hidden rounded-md">
+                                  <div className="absolute inset-0 w-[200%] -skew-x-12 
+                                               bg-gradient-to-r from-transparent via-white/20 to-transparent
+                                               animate-[smoothShimmer_3s_ease-in-out_infinite]" />
+                                </div>
+                                <span className="relative z-10">
+                                  Subscribe for $10/season
+                                </span>
+                              </button>
                             </div>
                           </div>
                         </div>
-                        <div className="flex flex-col gap-4">
-                          <h2 className="text-6xl font-bold text-white leading-tight">
-                            {currentTeamName}
-                          </h2>
-                          <div className="flex items-center gap-3">
-                            <p className="text-2xl text-gray-300">
-                              {results.reduce((acc, meet) => acc + (meet.photos?.length || 0), 0)} Photos
-                            </p>
-                            <span className="text-2xl text-gray-400">|</span>
-                            <p className="text-2xl text-gray-300">
-                              {results.length} Meets
-                            </p>
+                      ) : (
+                        <div className="flex items-center gap-12 pl-4">
+                          <div className="w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#dadadc] to-[#181aba]">
+                            <div className="relative w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#a3a0a0] to-[#17216b] shadow-lg">
+                              <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/40 via-transparent to-transparent"></div>
+                              <div className="w-52 h-52 rounded-full overflow-hidden bg-gray-800 flex items-center justify-center shadow-xl ring-4 ring-gray-900/20">
+                                {getTeamProfilePhoto(results) ? (
+                                  <img 
+                                    src={getTeamProfilePhoto(results)} 
+                                    alt="Team Profile" 
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <UserCircle className="w-28 h-28 text-gray-600" />
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-4">
+                        
+                            <h2 className="text-5xl font-bold text-white leading-tight">
+                              {currentTeamName}
+                            </h2>
+                            <div className="flex items-center gap-3">
+                              <p className="text-2xl text-gray-300">
+                                {results.reduce((acc, meet) => acc + (meet.photos?.length || 0), 0)} Photos
+                              </p>
+                              <span className="text-2xl text-gray-400">|</span>
+                              <p className="text-2xl text-gray-300">
+                                {results.length} Meets
+                              </p>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-center h-full pt-12">
-                    <SearchForm 
-                      type={activeTab} 
-                      onSearch={handleSearch} 
-                      loading={loading}
-                    />
-                  </div>
-                )}
-              </>
-            )}
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center h-full pt-12">
+                      <SearchForm 
+                        type={activeTab} 
+                        onSearch={handleSearch} 
+                        loading={loading}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         </div>
-
+  
         <div className="bg-[#020619] min-h-screen">
           <div className="max-w-7xl mx-auto px-1 py-1">
             <TabsContent value="athlete" className="mt-8">
-              {results?.map((result, index) => (
-                <ResultCard 
-                  key={index} 
-                  result={result} 
-                  onAthleteSelect={handleAthleteSelect}
-                />
-              ))}
+              {results?.length > 0 ? (
+                results.map((result, index) => (
+                  <ResultCard 
+                    key={index} 
+                    result={result} 
+                    onAthleteSelect={handleAthleteSelect}
+                  />
+                ))
+              ) : (
+                !loading && <SubscriptionInfo />  
+              )}
             </TabsContent>
-              
+                  
             <TabsContent value="team" className="mt-8">
-              {results?.map((meet, index) => (
-                <MeetSection 
-                  key={meet.meet_id} 
-                  meetData={meet} 
-                  type="team" 
-                  onAthleteSelect={handleAthleteSelect}
-                  teamName={currentTeamName}
-                />
-              ))}
+              {results?.length > 0 ? (
+                results.map((meet, index) => (
+                  <MeetSection 
+                    key={meet.meet_id} 
+                    meetData={meet} 
+                    type="team" 
+                    onAthleteSelect={handleAthleteSelect}
+                    teamName={currentTeamName}
+                  />
+                ))
+              ) : (
+                !loading && <SubscriptionInfo /> 
+              )}
             </TabsContent>
-              
+                  
             <TabsContent value="your-photos" className="mt-8">
               <YourPhotos showOnlyContent={true} />
             </TabsContent>
           </div>
         </div>
-
+  
         <SubscriptionDialog
           isOpen={showSubscription}
           onClose={() => setShowSubscription(false)}
