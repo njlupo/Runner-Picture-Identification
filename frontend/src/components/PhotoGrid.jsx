@@ -1,40 +1,51 @@
 import React, { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import PhotoModal from './PhotoModal';
+import TeamPhotoModal from './TeamPhotoModal';
 
-const PhotoGrid = ({ photos, meetName, athleteName, hideNames }) => {
+const PhotoGrid = ({ 
+  photos, 
+  meetName, 
+  athleteName,
+  hideNames = false,
+  onAthleteSelect,
+  teamName = '' // Add default value
+}) => {
   const [failedImages, setFailedImages] = useState(new Set());
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const photosPerPage = 15;
-  
+
+  // Pagination calculations
   const indexOfLastPhoto = currentPage * photosPerPage;
   const indexOfFirstPhoto = indexOfLastPhoto - photosPerPage;
   const currentPhotos = photos.slice(indexOfFirstPhoto, indexOfLastPhoto);
   const totalPages = Math.ceil(photos.length / photosPerPage);
 
+  const handleAthleteClick = (athlete) => {
+    if (onAthleteSelect) {
+      onAthleteSelect(athlete, teamName);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div className="text-sm text-gray-400 px-2">
-        Showing {indexOfFirstPhoto + 1}-{Math.min(indexOfLastPhoto, photos.length)} of {photos.length} photos
-      </div>
-
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
         {currentPhotos.map((photo, photoIndex) => {
           const hasError = failedImages.has(photoIndex);
           return (
             <div
               key={photoIndex}
-              className="group flex flex-col bg-gray-900/30 rounded-sm overflow-hidden transform transition-all duration-200 hover:-translate-y-1 hover:shadow-xl"
+              className="group flex flex-col bg-[#1a1f2c] rounded-sm overflow-hidden transform transition-all duration-200 hover:-translate-y-1 hover:shadow-xl"
             >
-              <div 
+              <div
                 className="aspect-[4/3] relative cursor-pointer"
                 onClick={() => setSelectedPhoto(photo)}
               >
                 {photo.url && !hasError ? (
                   <img
                     src={photo.url}
-                    alt={`${athleteName || 'Team photo'} at ${meetName}`}
+                    alt={`Photo at ${meetName}`}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     onError={() => setFailedImages(prev => new Set([...prev, photoIndex]))}
                     loading="lazy"
@@ -46,9 +57,18 @@ const PhotoGrid = ({ photos, meetName, athleteName, hideNames }) => {
                 )}
               </div>
               {photo.athletes && !hideNames && (
-                <div className="p-3 text-sm bg-gray-800/90 border-t border-gray-700/50">
+                <div className="p-3 text-sm bg-[#232936] border-t border-gray-700/50">
                   {photo.athletes.map((athlete, idx) => (
-                    <div key={idx} className="text-gray-200">{athlete.first_name} {athlete.last_name}</div>
+                    <div 
+                      key={idx} 
+                      className="text-gray-200 hover:text-indigo-400 cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAthleteClick(athlete);
+                      }}
+                    >
+                      {athlete.first_name} {athlete.last_name}
+                    </div>
                   ))}
                 </div>
               )}
@@ -57,13 +77,14 @@ const PhotoGrid = ({ photos, meetName, athleteName, hideNames }) => {
         })}
       </div>
 
+      {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex justify-center gap-2 mt-6">
           {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => (
             <button
               key={i + 1}
               onClick={() => setCurrentPage(i + 1)}
-              className={`px-4 py-2 ${
+              className={`px-4 py-2 rounded ${
                 currentPage === i + 1
                   ? 'bg-indigo-600 text-white'
                   : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
@@ -75,13 +96,25 @@ const PhotoGrid = ({ photos, meetName, athleteName, hideNames }) => {
         </div>
       )}
 
-      <PhotoModal
-        isOpen={!!selectedPhoto}
-        onClose={() => setSelectedPhoto(null)}
-        photo={selectedPhoto}
-        athleteName={athleteName}
-        meetName={meetName}
-      />
+      {/* Inside PhotoGrid, update the PhotoModal rendering */}
+{selectedPhoto?.athletes ? (
+  <TeamPhotoModal
+    isOpen={!!selectedPhoto}
+    onClose={() => setSelectedPhoto(null)}
+    photo={selectedPhoto}
+    onAthleteClick={handleAthleteClick}
+    teamName={teamName}
+  />
+) : (
+  <PhotoModal
+    isOpen={!!selectedPhoto}
+    onClose={() => setSelectedPhoto(null)}
+    photo={selectedPhoto}
+    athleteName={athleteName}
+    meetName={meetName}
+    teamName={teamName}
+  />
+)}
     </div>
   );
 };

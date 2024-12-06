@@ -12,7 +12,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import YourPhotos from './YourPhotos';
 import PhotoGrid from './PhotoGrid';
-import { Loader2, ImageOff, ChevronDown, ChevronUp, X, Info } from 'lucide-react';
+
+import { Loader2, ImageOff, UserCircle, ArrowLeft, ChevronDown, ChevronUp, X, Info } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
@@ -69,6 +70,25 @@ const formatMeetName = (meet_id, meetName = "") => {
     
   return `${displayName} - ${formattedDate}`;
 };
+// Add this helper function at the top of your file
+const getTeamProfilePhoto = (results) => {
+  if (!results || !results.length) return null;
+  
+  // Find the photo with the most athletes across all meets
+  let maxAthletes = 0;
+  let profilePhoto = null;
+
+  results.forEach(meet => {
+    meet.photos?.forEach(photo => {
+      if (photo.athletes?.length > maxAthletes) {
+        maxAthletes = photo.athletes.length;
+        profilePhoto = photo.url;
+      }
+    });
+  });
+
+  return profilePhoto;
+};
 
 // Subscription Dialog Components
 const SubscriptionDetailsDialog = ({ isOpen, onClose }) => {
@@ -121,10 +141,7 @@ const SubscriptionDetailsDialog = ({ isOpen, onClose }) => {
 };
 
 
-
-
-
-const MeetSection = ({ meetData, type }) => {
+const MeetSection = ({ meetData, type, onAthleteSelect, teamName = '' }) => {
   const [meetName, setMeetName] = useState("");
 
   useEffect(() => {
@@ -146,8 +163,8 @@ const MeetSection = ({ meetData, type }) => {
   }, [meetData.meet_id]);
 
   return (
-    <div className="bg-gray-900/30 rounded-xl border border-gray-800/50 overflow-hidden">
-      <div className="w-full p-4">
+    <div className="bg-[#0e1117] rounded-xl border border-gray-800/50 overflow-hidden">
+      <div className="w-full p-2">
         <h3 className="text-lg font-medium text-gray-200">
           {formatMeetName(meetData.meet_id, meetName)}
           <span className="ml-2 text-sm text-gray-400">
@@ -155,17 +172,18 @@ const MeetSection = ({ meetData, type }) => {
           </span>
         </h3>
       </div>
-      <div className="p-4 pt-0">
+      <div className="p-2 pt-0">
         <PhotoGrid
           photos={meetData.photos || []}
           meetName={formatMeetName(meetData.meet_id)}
           athleteName={type === 'athlete' ? meetData.athleteName : null}
+          onAthleteSelect={onAthleteSelect}
+          teamName={teamName}
         />
       </div>
     </div>
   );
 };
-
 const SearchForm = ({ type, onSearch, loading }) => {
   const [searchParams, setSearchParams] = useState({
     firstName: '',
@@ -189,66 +207,62 @@ const SearchForm = ({ type, onSearch, loading }) => {
       team_name: searchParams.teamName
     });
   };
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className={`grid gap-4 ${type === 'athlete' ? 'md:grid-cols-3' : ''}`}>
-        {type === 'athlete' && (
-          <>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">First Name</label>
+    <form onSubmit={handleSubmit} className="w-full max-w-2xl">
+      <div className="bg-gray-900/40 backdrop-blur-sm rounded-lg p-6 shadow-xl">
+        <h2 className="text-2xl font-bold text-white mb-6 text-center">
+          {type === 'athlete' ? 'Find Athlete Photos' : 'Find Team Photos'}
+        </h2>
+        <div className={`grid gap-4 ${type === 'athlete' ? 'md:grid-cols-2' : ''}`}>
+          {type === 'athlete' && (
+            <>
               <Input
                 name="firstName"
                 value={searchParams.firstName}
-                onChange={handleInputChange}
-                placeholder="Enter first name"
-                className="bg-gray-900/50 border-gray-700/50 text-white placeholder:text-gray-500 focus:border-indigo-500 focus:ring-indigo-500/20"
+                onChange={(e) => setSearchParams(prev => ({ ...prev, firstName: e.target.value }))}
+                placeholder="First Name"
+                className="bg-white/10 border-white/20 text-white placeholder:text-gray-400"
               />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-gray-300">Last Name</label>
               <Input
                 name="lastName"
                 value={searchParams.lastName}
-                onChange={handleInputChange}
-                placeholder="Enter last name"
-                className="bg-gray-900/50 border-gray-700/50 text-white placeholder:text-gray-500 focus:border-indigo-500 focus:ring-indigo-500/20"
+                onChange={(e) => setSearchParams(prev => ({ ...prev, lastName: e.target.value }))}
+                placeholder="Last Name"
+                className="bg-white/10 border-white/20 text-white placeholder:text-gray-400"
               />
-            </div>
-          </>
-        )}
-        <div>
-          <label className="block text-sm font-medium mb-2 text-gray-300">Team Name</label>
-          <Input
-            name="teamName"
-            value={searchParams.teamName}
-            onChange={handleInputChange}
-            placeholder="Enter team name"
-            className="bg-gray-900/50 border-gray-700/50 text-white placeholder:text-gray-500 focus:border-indigo-500 focus:ring-indigo-500/20"
-          />
+            </>
+          )}
+          <div className={type === 'athlete' ? 'md:col-span-2' : ''}>
+            <Input
+              name="teamName"
+              value={searchParams.teamName}
+              onChange={(e) => setSearchParams(prev => ({ ...prev, teamName: e.target.value }))}
+              placeholder="Team Name"
+              className="bg-white/10 border-white/20 text-white placeholder:text-gray-400"
+            />
+          </div>
         </div>
+        <Button
+          type="submit"
+          disabled={loading}
+          className="w-full mt-6 bg-indigo-600 hover:bg-indigo-700 text-white py-6 text-lg font-medium"
+        >
+          {loading ? (
+            <div className="flex items-center justify-center">
+              <Loader2 className="w-5 h-5 animate-spin mr-2" />
+              <span>Searching...</span>
+            </div>
+          ) : (
+            `Search ${type === 'athlete' ? 'Athletes' : 'Team'} Photos`
+          )}
+        </Button>
       </div>
-      <Button
-        type="submit"
-        disabled={loading || (type === 'athlete' ?
-          (!searchParams.firstName && !searchParams.lastName && !searchParams.teamName) :
-          !searchParams.teamName)}
-        className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition-all duration-300 disabled:opacity-50 py-6"
-      >
-        {loading ? (
-          <>
-            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-            Searching...
-          </>
-        ) : `Search ${type === 'athlete' ? 'Athletes' : 'Team Photos'}`}
-      </Button>
     </form>
   );
 };
 
 
-const ResultCard = ({ result }) => {
-  console.log('Result:', result); // Add in ResultCard component before rendering
+const ResultCard = ({ result, onAthleteSelect }) => {
   const [expandedMeets, setExpandedMeets] = useState(new Set([0]));
   const [showSubscription, setShowSubscription] = useState(false);
 
@@ -271,17 +285,6 @@ const ResultCard = ({ result }) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center px-1">
-        <h2 className="text-2xl font-bold text-white">
-          {athleteName}
-        </h2>
-        <Button
-          onClick={() => setShowSubscription(true)}
-          className="bg-[#B91C1C] hover:bg-[#B91C1C]/90 text-white"
-        >
-          Subscribe for $10/season
-        </Button>
-      </div>
       <div className="space-y-3">
         {meetEntries.map((entry, index) => (
           <MeetSection
@@ -293,38 +296,106 @@ const ResultCard = ({ result }) => {
             type="athlete"
             expanded={expandedMeets.has(index)}
             onToggle={() => toggleMeet(index)}
+            onAthleteSelect={onAthleteSelect}
           />
         ))}
       </div>
       <SubscriptionDialog
-          isOpen={showSubscription}
-          onClose={() => setShowSubscription(false)}
-          athleteName={athleteName}
-          athleteId={result.doc_id} // or result.athlete_id depending on which you want to use
-        />
+        isOpen={showSubscription}
+        onClose={() => setShowSubscription(false)}
+        athleteName={athleteName}
+        athleteId={result.doc_id}
+      />
     </div>
   );
 };
 const PhotoSearch = () => {
+  const [currentTeamName, setCurrentTeamName] = useState('');
   const [activeTab, setActiveTab] = useState('athlete');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [expandedMeets, setExpandedMeets] = useState(new Set([0]));
+  const [showSubscription, setShowSubscription] = useState(false);
+  const [selectedAthleteId, setSelectedAthleteId] = useState(null);
+  const [selectedAthleteName, setSelectedAthleteName] = useState('');
 
-   const { user } = React.useContext(AuthContext);
 
+  const { user } = React.useContext(AuthContext);
 
-  // Clear results when switching tabs
   const handleTabChange = (newTab) => {
     setActiveTab(newTab);
-    setResults([]); // Clear results when switching tabs
+    setResults([]);
     setError('');
+  };
+  const handleAthleteSelect = async (athlete, teamName = currentTeamName) => {
+    setLoading(true);
+    setError('');
+    
+    console.log('handleAthleteSelect called with:', { athlete, teamName });
+    
+    try {
+      const searchParams = {
+        first_name: athlete.first_name,
+        last_name: athlete.last_name,
+        team_name: teamName
+      };
+      
+      console.log('Sending search request with params:', searchParams);
+  
+      const response = await fetch('http://localhost:3001/api/athletes/search', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify(searchParams)
+      });
+  
+      if (!response.ok) throw new Error('Search failed');
+      const data = await response.json();
+      
+      setActiveTab('athlete');
+      setResults(data);
+    } catch (err) {
+      console.error('Search error:', err);
+      setError('Failed to load athlete details. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Separate function to handle the active tab value change
+  const onTabValueChange = (value) => {
+    handleTabChange(value);
+  };
+
+  const getProfilePhoto = (result) => {
+    if (activeTab === 'athlete' && result?.competition_history?.entries) {
+      const firstPhotoEntry = result.competition_history.entries.find(entry => entry.photos?.length > 0);
+      return firstPhotoEntry?.photos[0]?.url;
+    }
+    return null;
+  };
+
+  const getBannerPhoto = (results) => {
+    if (activeTab === 'team' && results?.length > 0) {
+      // Find first meet with photos
+      const meetWithPhotos = results.find(meet => meet.photos?.length > 0);
+      if (meetWithPhotos?.photos?.[0]?.url) {
+        return meetWithPhotos.photos[0].url;
+      }
+    }
+    return '/images/track.jpg';
   };
 
   const handleSearch = async (params) => {
     setLoading(true);
     setError('');
+    
+    if (activeTab === 'team') {
+      setCurrentTeamName(params.team_name);
+    }
     
     try {
       const response = await fetch('http://localhost:3001/api/athletes/search', {
@@ -389,81 +460,210 @@ const PhotoSearch = () => {
       setLoading(false);
     }
   };
-
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#000000] to-[#112049] text-gray-200">
-    
+    <div className="min-h-screen bg-[#020619]">
       <Header />
       
-      <main className="max-w-7xl mx-auto px-4 py-12">
-        <Card className="mb-8 bg-gray-900/30 backdrop-blur-sm border-gray-800/50">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-center text-3xl font-bold tracking-tight text-white">
-              Photo Search
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-          <Tabs defaultValue="athlete" className="w-full" onValueChange={handleTabChange}>
-            <TabsList className="grid w-full grid-cols-3 mb-8 bg-gray-800/50">
-              <TabsTrigger value="athlete">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+        <div className="border-b border-gray-800">
+          <div className="max-w-7xl mx-auto">
+            <TabsList className="bg-transparent border-b border-gray-800 w-full flex justify-center">
+              <TabsTrigger 
+                value="athlete" 
+                className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white px-8"
+              >
                 Athlete Photos
               </TabsTrigger>
-              <TabsTrigger value="team">
+              <TabsTrigger 
+                value="team"
+                className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white px-8"
+              >
                 Team Photos
               </TabsTrigger>
               {user && (
-                <TabsTrigger value="your-photos">
+                <TabsTrigger 
+                  value="your-photos"
+                  className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white px-8"
+                >
                   Your Photos
                 </TabsTrigger>
               )}
             </TabsList>
-            
-            <TabsContent value="athlete">
-              <SearchForm type="athlete" onSearch={handleSearch} loading={loading} />
-            </TabsContent>
-            
-            <TabsContent value="team">
-              <SearchForm type="team" onSearch={handleSearch} loading={loading} />
-            </TabsContent>
-            
-            <TabsContent value="your-photos">
-              <YourPhotos />
-            </TabsContent>
-          </Tabs>
-          </CardContent>
-        </Card>
-
-        {error && (
-          <div className="mb-8 p-4 bg-red-900/50 border border-red-800 text-red-200 rounded-lg">
-            {error}
           </div>
-        )}
-
-        <div className="space-y-4">
-          {activeTab === 'team' ? (
-            results.map((meet, index) => (
-              <MeetSection
-                key={meet.meet_id}
-                meetData={meet}
-                type="team"
-                expanded={expandedMeets.has(index)}
-                onToggle={() => toggleMeet(index)}
-              />
-            ))
-          ) : (
-            results.map((result, index) => (
-              <ResultCard key={index} result={result} />
-            ))
-          )}
         </div>
 
-        {results.length === 0 && !loading && !error && (
-          <div className="text-center text-gray-400 mt-12">
-            No photos found matching your search criteria.
+        <div className={`relative h-[350px] transition-all duration-300`}>
+          <div 
+            className="absolute inset-0 bg-cover bg-center transition-all duration-500"
+            style={{ backgroundImage: `url('/images/track.jpg')` }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#020619]/95 via-[#020619]/70 to-transparent" />
+          <div className="absolute inset-0 border-b border-white shadow-[0px_0px_6px_1px_rgba(255,255,255,0.3)]" />
+          
+          <div className="relative z-10 h-full max-w-7xl mx-auto px-4">
+            {activeTab === 'your-photos' ? (
+              <YourPhotos showOnlyBanner={true} />
+            ) : (
+              <>
+                {results.length > 0 ? (
+                  <div className="flex items-center h-full">
+                    <Button 
+                      onClick={() => {
+                        setResults([]);
+                        setError('');
+                      }}
+                      className="absolute top-4 right-4 p-2 bg-gray-800/50 hover:bg-gray-800/70 rounded-full"
+                    >
+                      <X className="h-6 w-6 text-gray-300" />
+                    </Button>
+                    
+                    {activeTab === 'athlete' ? (
+                      <div className="flex items-center gap-12 pl-4">
+                        <div className="w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#dadadc] to-[#181aba]">
+                          <div className="relative w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#a3a0a0] to-[#17216b] shadow-lg">
+                            <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/40 via-transparent to-transparent"></div>
+                            <div className="w-52 h-52 rounded-full overflow-hidden bg-gray-800 flex items-center justify-center shadow-xl ring-4 ring-gray-900/20">
+                              {getProfilePhoto(results[0]) ? (
+                                <img 
+                                  src={getProfilePhoto(results[0])} 
+                                  alt="Profile" 
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <UserCircle className="w-28 h-28 text-gray-600" />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-4">
+                          <h2 className="text-6xl font-bold text-white leading-tight">
+                            {results[0]?.personal_info.first_name} {results[0]?.personal_info.last_name}
+                          </h2>
+                          <div className="flex items-center gap-3">
+                            <span className="text-2xl text-gray-400">|</span>
+                            <p className="text-2xl text-gray-300 font-medium">
+                              {results[0]?.team_info?.team_name || results[0]?.team_name || 'Unknown Team'}
+                            </p>
+                          </div>
+                          <div>
+                            <button
+                              onClick={() => {
+                                setSelectedAthleteId(results[0]?.doc_id);
+                                setSelectedAthleteName(`${results[0]?.personal_info.first_name} ${results[0]?.personal_info.last_name}`);
+                                setShowSubscription(true);
+                              }}
+                              className="pointer-events-auto relative flex items-center px-12 py-3
+                                       text-white rounded-md group
+                                       transition-all duration-300
+                                       font-bold text-lg tracking-wider border-2 border-[#c3c2c2]
+                                       hover:scale-105 hover:shadow-lg hover:shadow-[#881313]/40
+                                       active:scale-100 active:shadow-xl active:shadow-[#790f0f]/60
+                                       [transform-style:preserve-3d]"
+                            >
+                              <div className="absolute inset-0 rounded-md bg-[#010000]" />
+                              <div className="absolute inset-0 rounded-md bg-[#980000] transition-all duration-300 
+                                           group-hover:bg-gradient-to-r group-hover:from-[#ff0505] group-hover:to-[#2b0303]" />
+                              <div className="absolute inset-0 overflow-hidden rounded-md">
+                                <div className="absolute inset-0 w-[200%] -skew-x-12 
+                                             bg-gradient-to-r from-transparent via-white/20 to-transparent
+                                             animate-[smoothShimmer_3s_ease-in-out_infinite]" />
+                              </div>
+                              <span className="relative z-10">
+                                Subscribe for $10/season
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-12 pl-4">
+                        <div className="w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#dadadc] to-[#181aba]">
+                          <div className="relative w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#a3a0a0] to-[#17216b] shadow-lg">
+                            <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/40 via-transparent to-transparent"></div>
+                            <div className="w-52 h-52 rounded-full overflow-hidden bg-gray-800 flex items-center justify-center shadow-xl ring-4 ring-gray-900/20">
+                              {getTeamProfilePhoto(results) ? (
+                                <img 
+                                  src={getTeamProfilePhoto(results)} 
+                                  alt="Team Profile" 
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <UserCircle className="w-28 h-28 text-gray-600" />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex flex-col gap-4">
+                          <h2 className="text-6xl font-bold text-white leading-tight">
+                            {currentTeamName}
+                          </h2>
+                          <div className="flex items-center gap-3">
+                            <p className="text-2xl text-gray-300">
+                              {results.reduce((acc, meet) => acc + (meet.photos?.length || 0), 0)} Photos
+                            </p>
+                            <span className="text-2xl text-gray-400">|</span>
+                            <p className="text-2xl text-gray-300">
+                              {results.length} Meets
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center h-full pt-12">
+                    <SearchForm 
+                      type={activeTab} 
+                      onSearch={handleSearch} 
+                      loading={loading}
+                    />
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        )}
-      </main>
+        </div>
+
+        <div className="bg-[#020619] min-h-screen">
+          <div className="max-w-7xl mx-auto px-1 py-1">
+            <TabsContent value="athlete" className="mt-8">
+              {results?.map((result, index) => (
+                <ResultCard 
+                  key={index} 
+                  result={result} 
+                  onAthleteSelect={handleAthleteSelect}
+                />
+              ))}
+            </TabsContent>
+              
+            <TabsContent value="team" className="mt-8">
+              {results?.map((meet, index) => (
+                <MeetSection 
+                  key={meet.meet_id} 
+                  meetData={meet} 
+                  type="team" 
+                  onAthleteSelect={handleAthleteSelect}
+                  teamName={currentTeamName}
+                />
+              ))}
+            </TabsContent>
+              
+            <TabsContent value="your-photos" className="mt-8">
+              <YourPhotos showOnlyContent={true} />
+            </TabsContent>
+          </div>
+        </div>
+
+        <SubscriptionDialog
+          isOpen={showSubscription}
+          onClose={() => setShowSubscription(false)}
+          athleteName={selectedAthleteName}
+          athleteId={selectedAthleteId}
+        />
+      </Tabs>
     </div>
   );
 };
+
 export default PhotoSearch;
