@@ -8,6 +8,7 @@ import PhotoModal from './PhotoModal';
 import { CardHeader } from '@/components/ui/card';
 import { CardTitle } from '@/components/ui/card';
 import { CardContent } from '@/components/ui/card';
+import PhotoSearchTabs from './ui/photo-search-tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import YourPhotos from './YourPhotos';
@@ -458,32 +459,14 @@ const PhotoSearch = () => {
       <Header />
       
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <div className="border-b border-gray-800">
-          <div className="max-w-7xl mx-auto">
-            <TabsList className="bg-transparent border-b border-gray-800 w-full flex justify-center">
-              <TabsTrigger 
-                value="athlete" 
-                className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white px-8"
-              >
-                Athlete Photos
-              </TabsTrigger>
-              <TabsTrigger 
-                value="team"
-                className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white px-8"
-              >
-                Team Photos
-              </TabsTrigger>
-              {user && (
-                <TabsTrigger 
-                  value="your-photos"
-                  className="data-[state=active]:bg-indigo-600 data-[state=active]:text-white px-8"
-                >
-                  Your Photos
-                </TabsTrigger>
-              )}
-            </TabsList>
-          </div>
-        </div>
+        {/* Replace the old tabs section with the new PhotoSearchTabs component */}
+        <PhotoSearchTabs 
+          activeTab={activeTab} 
+          onTabChange={handleTabChange}
+          hasUser={!!user}  
+        />
+  
+       
   
         <div className="relative">
           {/* Banner container - dynamically adjust height */}
