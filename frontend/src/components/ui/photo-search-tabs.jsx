@@ -9,35 +9,38 @@ const PhotoSearchTabs = ({ activeTab, onTabChange, hasUser }) => {
           <TabsList className="bg-transparent w-full flex justify-center gap-1">
             <TabsTrigger 
               value="athlete" 
-              className="px-8 py-2 text-base font-medium
+              className="relative px-8 py-2 text-base font-medium
                 data-[state=active]:bg-indigo-600 data-[state=active]:text-white
                 data-[state=inactive]:bg-gray-900 data-[state=inactive]:text-gray-300
-                hover:bg-indigo-600/80 hover:text-white
                 transition-all duration-200 ease-in-out
-                shadow-sm data-[state=active]:shadow-indigo-500/30"
+                shadow-sm data-[state=active]:shadow-indigo-500/30
+                before:absolute before:inset-0 before:bg-indigo-600/0
+                hover:before:bg-indigo-600/10 before:transition-colors"
             >
               Athlete Photos
             </TabsTrigger>
             <TabsTrigger 
               value="team"
-              className="px-8 py-2 text-base font-medium
+              className="relative px-8 py-2 text-base font-medium
                 data-[state=active]:bg-indigo-600 data-[state=active]:text-white
                 data-[state=inactive]:bg-gray-900 data-[state=inactive]:text-gray-300
-                hover:bg-indigo-600/80 hover:text-white
                 transition-all duration-200 ease-in-out
-                shadow-sm data-[state=active]:shadow-indigo-500/30"
+                shadow-sm data-[state=active]:shadow-indigo-500/30
+                before:absolute before:inset-0 before:bg-indigo-600/0
+                hover:before:bg-indigo-600/10 before:transition-colors"
             >
               Team Photos
             </TabsTrigger>
             {hasUser && (
               <TabsTrigger 
                 value="your-photos"
-                className="px-8 py-2 text-base font-medium
+                className="relative px-8 py-2 text-base font-medium
                   data-[state=active]:bg-indigo-600 data-[state=active]:text-white
                   data-[state=inactive]:bg-gray-900 data-[state=inactive]:text-gray-300
-                  hover:bg-indigo-600/80 hover:text-white
                   transition-all duration-200 ease-in-out
-                  shadow-sm data-[state=active]:shadow-indigo-500/30"
+                  shadow-sm data-[state=active]:shadow-indigo-500/30
+                  before:absolute before:inset-0 before:bg-indigo-600/0
+                  hover:before:bg-indigo-600/10 before:transition-colors"
               >
                 Your Photos
               </TabsTrigger>
