@@ -8,7 +8,6 @@ const router = express.Router();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// routes/bib_detection.js
 router.post('/api/meet/:id/detect-bibs', async (req, res) => {
   try {
     const { photoPaths, photoIds } = req.body;
@@ -34,7 +33,6 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
       return res.status(400).json({ error: 'Mismatch between valid photo paths and IDs' });
     }
 
-    // Spawn Python process with additional photoIds parameter
     const pythonProcess = spawn('python', [
       path.join(__dirname, '..', '..', 'bib_detection', 'image_router.py'),
       '--meet-id', meetId,
@@ -45,7 +43,6 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     let dataString = '';
     let errorString = '';
 
-    // Collect data from Python script
     pythonProcess.stdout.on('data', (data) => {
       console.log('Python stdout:', data.toString());
       dataString += data.toString();
@@ -56,7 +53,6 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
       errorString += data.toString();
     });
 
-    // Handle process completion
     pythonProcess.on('close', (code) => {
       console.log('Python process exited with code:', code);
       console.log('Final stdout:', dataString);
@@ -71,8 +67,17 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
       }
 
       try {
-        // Try to parse the output as JSON
-        const result = JSON.parse(dataString);
+        // Find the first occurrence of '{' and last occurrence of '}'
+        const jsonStart = dataString.indexOf('{');
+        const jsonEnd = dataString.lastIndexOf('}');
+        
+        if (jsonStart === -1 || jsonEnd === -1) {
+          throw new Error('No valid JSON data found in output');
+        }
+        
+        // Extract only the JSON portion
+        const jsonString = dataString.substring(jsonStart, jsonEnd + 1);
+        const result = JSON.parse(jsonString);
         res.json(result);
       } catch (e) {
         console.error('Error parsing Python output:', e);
@@ -84,7 +89,6 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
       }
     });
 
-    // Handle process errors
     pythonProcess.on('error', (error) => {
       console.error('Failed to start Python process:', error);
       res.status(500).json({ 
@@ -98,4 +102,5 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+
 export default router;

@@ -27,6 +27,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+
 class BibDetectionRouter:
     def __init__(self, initialize_firebase=True):
         # Setup logging first
@@ -41,7 +42,7 @@ class BibDetectionRouter:
         # Initialize core detectors
         self.small_detector = SmallImageDetector()
         self.large_detector = LargeImageDetector()
-        self.size_threshold = 100000  # 100KB threshold
+        self.size_threshold = 5000000#100000  # 100KB threshold
         
         # Initialize caches
         self.folder_cache = TTLCache(maxsize=100, ttl=3600)  # 1 hour TTL
@@ -89,6 +90,8 @@ class BibDetectionRouter:
             return len(image_data.getvalue()) if isinstance(image_data, io.BytesIO) else len(image_data)
         return 0
 
+
+
     def process_image_batch(self, image_batch: List[Tuple[bytes, str, str]]) -> Dict[str, List[str]]:
         """Process multiple images in batch.
         
@@ -109,13 +112,16 @@ class BibDetectionRouter:
                 detector = self.large_detector if image_size >= self.size_threshold else self.small_detector
                 detected_numbers, confidence_scores = detector.process_image(img_cv, image_path)
                 
+                # Log detection results to stderr instead of stdout
+                logger.info(f"Detected bib numbers in {image_path}: {', '.join(detected_numbers)}")
+                
                 results[image_path] = detected_numbers
                 
                 # Group updates by folder
                 folder_name = Path(image_path).parent.name or "root"
                 folder_updates[folder_name]['detections'].append({
                     'image_path': image_path,
-                    'photo_id': photo_id,  # Include photo_id in the detection data
+                    'photo_id': photo_id,
                     'numbers': detected_numbers,
                     'confidence_scores': confidence_scores
                 })
@@ -234,19 +240,25 @@ def process_specific_photos(meet_id: str, photo_paths: List[str], photo_ids: Lis
                 batch_results = router.process_image_batch(image_batch)
                 results.update(batch_results)
         
-        return {
+        # Only print the JSON results to stdout
+        final_results = {
             'success': True,
             'meet_id': meet_id,
             'results': results
         }
+        print(json.dumps(final_results, indent=2))
+        return final_results
         
     except Exception as e:
         logger.error(f"Error processing photos: {str(e)}")
         logger.error(traceback.format_exc())
-        return {
+        error_result = {
             'success': False,
             'error': str(e)
         }
+        print(json.dumps(error_result))
+        return error_result
+
 
 def main():
     parser = argparse.ArgumentParser(description='Process bib detection for uploaded images')
