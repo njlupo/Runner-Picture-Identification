@@ -1,9 +1,7 @@
 import express from 'express';
-import { db } from '../config/firebase.js';
+import { db, storage } from '../config/firebase.js';
 
 const router = express.Router();
-
-
 
 // Get picture metadata for a specific meet
 router.get('/:meetId', async (req, res) => {
@@ -43,7 +41,7 @@ router.get('/:meetId', async (req, res) => {
   }
 });
 
-
+// Update/create picture metadata
 router.put('/:meetId/:imageId', async (req, res) => {
   try {
     const { meetId, imageId } = req.params;
@@ -98,38 +96,66 @@ router.put('/:meetId/:imageId', async (req, res) => {
   }
 });
 
-// Delete picture metadata
+// Delete picture and its metadata
 router.delete('/:meetId/:imageId', async (req, res) => {
   try {
     const { meetId, imageId } = req.params;
+    const { storagePath } = req.body;
 
-    console.log(`Deleting metadata for image ${imageId} in meet ${meetId}`);
+    console.log('Delete request received:', {
+      meetId,
+      imageId,
+      storagePath
+    });
 
-    // Reference to the specific image document
+    // First check if the document exists
     const imageRef = db.collection('picture_metadata')
       .doc(meetId)
       .collection('images')
       .doc(imageId);
 
-    // Check if document exists
     const doc = await imageRef.get();
     if (!doc.exists) {
-      return res.status(404).json({ error: 'Image metadata not found' });
+      return res.status(404).json({
+        error: 'Photo metadata not found',
+        details: `No metadata found for photo ${imageId} in meet ${meetId}`
+      });
     }
 
-    // Delete the document
+    // Delete from Firebase Storage if path provided
+    if (storagePath) {
+      try {
+        const bucket = storage.bucket('bib-identification.appspot.com');
+        // Clean the storage path - remove bucket name if present
+        const cleanPath = storagePath.replace(/^bib-identification.appspot.com\/?/, '');
+        console.log('Attempting to delete file:', cleanPath);
+        
+        await bucket.file(cleanPath).delete().catch(error => {
+          // Log the error but don't fail the whole operation
+          console.warn('Storage deletion warning:', error.message);
+        });
+        
+        console.log('Successfully deleted from storage:', cleanPath);
+      } catch (storageError) {
+        console.error('Error in storage deletion:', storageError);
+        // Don't throw the error, continue with metadata deletion
+      }
+    }
+
+    // Delete metadata from Firestore
     await imageRef.delete();
+    console.log('Successfully deleted metadata');
 
     res.json({
-      message: 'Successfully deleted picture metadata',
+      message: 'Successfully deleted photo',
       id: imageId
     });
 
   } catch (error) {
-    console.error('Error deleting picture metadata:', error);
+    console.error('Error in delete operation:', error);
     res.status(500).json({
-      error: 'Failed to delete picture metadata',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+      error: 'Failed to delete photo',
+      details: error.message
     });
   }
 });
