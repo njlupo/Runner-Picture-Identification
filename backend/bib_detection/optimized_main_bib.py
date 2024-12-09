@@ -1,215 +1,323 @@
-# main_bib.py
+# image_router.py
 import os
-import sys
-from pathlib import Path
-import cv2
-from PIL import Image
 import io
-import logging
-from typing import List, Optional, Dict, Tuple
+import cv2
+import numpy as np
+from PIL import Image
+from pathlib import Path
+from datetime import datetime
+from typing import Dict, List, Set, Tuple, Optional
 from collections import defaultdict
-from image_router import BibDetectionRouter, process_new_images
+from cachetools import TTLCache, LRUCache
+import logging
+from dotenv import load_dotenv
+import firebase_admin
+from firebase_admin import credentials, storage, firestore
+from small_image_processing import BibNumberDetector as SmallImageDetector
+from large_image_processing import BibNumberDetector as LargeImageDetector
+import argparse
+import json
+import sys
+import traceback
 
-class BibDetectionRunner:
-    def __init__(self, mode='local'):
-        # Setup logging
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+class BibDetectionRouter:
+    def __init__(self, initialize_firebase=True):
+        # Setup logging first
         self.logger = logging.getLogger(__name__)
-        self.setup_logging()
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter(
+            '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+        ))
+        self.logger.addHandler(handler)
+        self.logger.setLevel(logging.INFO)
         
-        # Initialize components
-        self.mode = mode
-        self.router = BibDetectionRouter(initialize_firebase=(mode == 'firestore'))
-        self.BATCH_SIZE = 50
-        self.image_extensions = {'.jpg', '.jpeg', '.png', '.gif'}
+        # Initialize core detectors
+        self.small_detector = SmallImageDetector()
+        self.large_detector = LargeImageDetector()
+        self.size_threshold = 100000  # 100KB threshold
+        
+        # Initialize caches
+        self.folder_cache = TTLCache(maxsize=100, ttl=3600)  # 1 hour TTL
+        self.processed_cache = LRUCache(maxsize=1000)  # Cache for processed status
+        self.BATCH_SIZE = 500
+        
+        # Initialize Firebase if requested
+        if initialize_firebase:
+            self.initialize_firebase()
 
-    def setup_logging(self):
-        """Configure logging with proper formatting."""
-        logging.basicConfig(
-            level=logging.INFO,
-            format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-            handlers=[
-                logging.FileHandler('bib_detection_runner.log'),
-                logging.StreamHandler()
-            ]
-        )
-
-    def _process_image_file(self, image_path: Path) -> List[str]:
-        """Process a single image file."""
+    def initialize_firebase(self):
+        """Initialize Firebase with error handling."""
         try:
-            self.logger.info(f"Processing image: {image_path}")
-            with open(image_path, 'rb') as f:
-                image_data = f.read()
-            
-            results = self.router.process_image_batch([(image_data, str(image_path.name))])
-            bib_numbers = results.get(str(image_path.name), [])
-            
-            # Log results
-            if bib_numbers:
-                self.logger.info(f"Detected numbers in {image_path.name}: {', '.join(map(str, bib_numbers))}")
-            else:
-                self.logger.info(f"No numbers detected in {image_path.name}")
+            if not firebase_admin._apps:
+                current_dir = Path(__file__).resolve().parent
+                parent_dir = current_dir.parent
+                env_path = parent_dir / '.env'
                 
-            return bib_numbers
+                load_dotenv(dotenv_path=env_path)
+                
+                firebase_project_id = os.getenv('FIREBASE_PROJECT_ID')
+                firebase_storage_bucket = os.getenv('FIREBASE_STORAGE_BUCKET')
+                
+                cred_path = parent_dir / 'bib-identification-firebase-adminsdk-uphui-70219c093a.json'
+                
+                if not cred_path.exists():
+                    raise FileNotFoundError(f"Firebase credentials not found at {cred_path}")
+                    
+                cred = credentials.Certificate(str(cred_path))
+                firebase_admin.initialize_app(cred, {
+                    'projectId': firebase_project_id,
+                    'storageBucket': firebase_storage_bucket
+                })
+
+            self.bucket = storage.bucket()
+            self.db = firestore.client()
             
         except Exception as e:
-            self.logger.error(f"Error processing {image_path}: {str(e)}", exc_info=True)
-            return []
+            self.logger.error(f"Firebase initialization error: {str(e)}", exc_info=True)
+            raise
 
-    def _process_image_batch(self, image_paths: List[Path]) -> List[Tuple[Path, List[str]]]:
-        """Process a batch of images."""
+    def get_image_size(self, image_data: bytes) -> int:
+        """Get the size of image data in bytes."""
+        if isinstance(image_data, (bytes, io.BytesIO)):
+            return len(image_data.getvalue()) if isinstance(image_data, io.BytesIO) else len(image_data)
+        return 0
+
+    def process_image_batch(self, image_batch: List[Tuple[bytes, str, str]]) -> Dict[str, List[str]]:
+        """Process multiple images in batch.
+        
+        Args:
+            image_batch: List of tuples containing (image_data, image_path, photo_id)
+        """
+        results = {}
+        folder_updates = defaultdict(lambda: {'detections': [], 'count': 0})
+        
+        for image_data, image_path, photo_id in image_batch:
+            try:
+                # Process image
+                image_size = self.get_image_size(image_data)
+                image = Image.open(io.BytesIO(image_data)).convert('RGB')
+                img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+                
+                # Route to appropriate detector
+                detector = self.large_detector if image_size >= self.size_threshold else self.small_detector
+                detected_numbers, confidence_scores = detector.process_image(img_cv, image_path)
+                
+                results[image_path] = detected_numbers
+                
+                # Group updates by folder
+                folder_name = Path(image_path).parent.name or "root"
+                folder_updates[folder_name]['detections'].append({
+                    'image_path': image_path,
+                    'photo_id': photo_id,  # Include photo_id in the detection data
+                    'numbers': detected_numbers,
+                    'confidence_scores': confidence_scores
+                })
+                folder_updates[folder_name]['count'] += 1
+                
+            except Exception as e:
+                self.logger.error(f"Error processing {image_path}: {str(e)}")
+                results[image_path] = []
+        
+        # Batch update Firestore
+        if hasattr(self, 'db'):
+            self._batch_upload_results(folder_updates)
+        
+        return results
+
+    def _batch_upload_results(self, folder_updates: Dict[str, Dict]) -> None:
+        """Upload detection results in efficient batches."""
         try:
-            # Prepare batch data
-            batch_data = []
-            valid_paths = []
+            batch = self.db.batch()
+            count = 0
             
-            for path in image_paths:
+            for folder_name, data in folder_updates.items():
+                # Update folder document
+                folder_ref = self.db.collection('picture_metadata').document(folder_name)
+                
+                if not folder_ref.get().exists:
+                    batch.set(folder_ref, {
+                        'folder_name': folder_name,
+                        'created_at': datetime.now().isoformat(),
+                        'last_updated': datetime.now().isoformat(),
+                        'processed_images': data['count']
+                    })
+                else:
+                    batch.update(folder_ref, {
+                        'last_updated': datetime.now().isoformat(),
+                        'processed_images': firestore.Increment(data['count'])
+                    })
+                count += 1
+                
+                # Process detections
+                for detection in data['detections']:
+                    # Use photo_id as document ID if available
+                    doc_id = detection.get('photo_id') or self.get_safe_document_id(Path(detection['image_path']).name)
+                    doc_ref = folder_ref.collection('images').document(doc_id)
+                    
+                    metadata = {
+                        "image_name": Path(detection['image_path']).name,
+                        "storage_path": detection['image_path'],
+                        "photo_id": detection.get('photo_id'),  # Include photo_id in metadata
+                        "detected_at": datetime.now().isoformat(),
+                        "meet_id": folder_name,
+                        "detections": [
+                            {"bib_number": num, "confidence": detection['confidence_scores'].get(num, 0)}
+                            for num in detection['numbers']
+                        ],
+                        "processed": True
+                    }
+                    
+                    batch.set(doc_ref, metadata)
+                    count += 1
+                    
+                    if count >= self.BATCH_SIZE:
+                        batch.commit()
+                        batch = self.db.batch()
+                        count = 0
+            
+            if count > 0:
+                batch.commit()
+                
+        except Exception as e:
+            self.logger.error(f"Error in batch upload: {str(e)}", exc_info=True)
+            raise
+
+    def get_safe_document_id(self, image_path: str) -> str:
+        """Convert image path to a safe document ID."""
+        return Path(image_path).name.replace('/', '_')
+
+# In BibDetectionRouter class:
+    def process_image_batch(self, image_batch: List[Tuple[bytes, str, str]]) -> Dict[str, List[str]]:
+        """Process multiple images in batch."""
+        results = {}
+        folder_updates = defaultdict(lambda: {'detections': [], 'count': 0})
+        
+        for image_data, image_path, photo_id in image_batch:
+            try:
+                # Process image
+                image_size = self.get_image_size(image_data)
+                image = Image.open(io.BytesIO(image_data)).convert('RGB')
+                img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+                
+                # Route to appropriate detector
+                detector = self.large_detector if image_size >= self.size_threshold else self.small_detector
+                detected_numbers, confidence_scores = detector.process_image(img_cv, image_path)
+                
+                # Don't print detection results, just add to results dict
+                results[image_path] = detected_numbers
+                
+                # Group updates by folder
+                folder_name = Path(image_path).parent.name or "root"
+                folder_updates[folder_name]['detections'].append({
+                    'image_path': image_path,
+                    'photo_id': photo_id,
+                    'numbers': detected_numbers,
+                    'confidence_scores': confidence_scores
+                })
+                folder_updates[folder_name]['count'] += 1
+                
+            except Exception as e:
+                self.logger.error(f"Error processing {image_path}: {str(e)}")
+                results[image_path] = []
+        
+        # Batch update Firestore
+        if hasattr(self, 'db'):
+            self._batch_upload_results(folder_updates)
+        
+        return results
+
+def process_specific_photos(meet_id: str, photo_paths: List[str], photo_ids: List[str]) -> Dict:
+    """Process specific photos and return results.
+    
+    Args:
+        meet_id: Meeting ID
+        photo_paths: List of photo paths in storage
+        photo_ids: List of photo IDs corresponding to the paths
+    """
+    try:
+        logger.info(f"Processing {len(photo_paths)} photos for meet {meet_id}")
+        router = BibDetectionRouter()
+        
+        if len(photo_paths) != len(photo_ids):
+            raise ValueError("Number of photo paths doesn't match number of photo IDs")
+        
+        # Process images in batches
+        batch_size = 50
+        results = {}
+        
+        for i in range(0, len(photo_paths), batch_size):
+            batch_paths = photo_paths[i:i + batch_size]
+            batch_ids = photo_ids[i:i + batch_size]
+            image_batch = []
+            
+            # Download batch
+            for path, photo_id in zip(batch_paths, batch_ids):
                 try:
-                    with open(path, 'rb') as f:
-                        image_data = f.read()
-                    batch_data.append((image_data, str(path.name)))
-                    valid_paths.append(path)
+                    logger.info(f"Downloading {path} (ID: {photo_id})")
+                    blob = router.bucket.blob(path)
+                    image_batch.append((blob.download_as_bytes(), path, photo_id))
                 except Exception as e:
-                    self.logger.error(f"Error reading {path}: {str(e)}")
+                    logger.error(f"Error downloading {path}: {str(e)}")
                     continue
             
-            if not batch_data:
-                return []
-            
             # Process batch
-            results = self.router.process_image_batch(batch_data)
-            
-            # Prepare results
-            processed_results = []
-            for path, bib_numbers in zip(valid_paths, [results.get(str(p.name), []) for p in valid_paths]):
-                processed_results.append((path, bib_numbers))
-                
-                # Log results
-                if bib_numbers:
-                    self.logger.info(f"Detected numbers in {path.name}: {', '.join(map(str, bib_numbers))}")
-                else:
-                    self.logger.info(f"No numbers detected in {path.name}")
-            
-            return processed_results
-            
-        except Exception as e:
-            self.logger.error(f"Error processing batch: {str(e)}", exc_info=True)
-            return [(path, []) for path in image_paths]
-
-    def _collect_image_paths(self, directory: Path) -> List[Path]:
-        """Collect all image paths from a directory."""
-        image_paths = []
-        try:
-            for item in directory.glob('**/*'):
-                if item.is_file() and item.suffix.lower() in self.image_extensions:
-                    image_paths.append(item)
-        except Exception as e:
-            self.logger.error(f"Error collecting image paths from {directory}: {str(e)}")
-        return sorted(image_paths)  # Sort for consistent processing order
-
-    def process_local_path(self, path: str) -> None:
-        """Process a single image or directory of images."""
-        try:
-            path = Path(path)
-            if not path.exists():
-                self.logger.error(f"Path not found: {path}")
-                return
-
-            # Process single file
-            if path.is_file():
-                if path.suffix.lower() in self.image_extensions:
-                    bib_numbers = self._process_image_file(path)
-                    self._print_results(path.name, bib_numbers)
-                else:
-                    self.logger.error(f"Invalid file type: {path}")
-                return
-
-            # Process directory
-            if path.is_dir():
-                self.logger.info(f"Processing directory: {path}")
-                image_paths = self._collect_image_paths(path)
-                
-                if not image_paths:
-                    self.logger.info("No valid images found in directory")
-                    return
-                
-                total_images = len(image_paths)
-                processed_count = 0
-                total_detections = 0
-                
-                print(f"\nFound {total_images} images to process")
-                
-                # Process images in batches
-                for i in range(0, len(image_paths), self.BATCH_SIZE):
-                    batch = image_paths[i:i + self.BATCH_SIZE]
-                    print(f"\nProcessing batch {(i // self.BATCH_SIZE) + 1} "
-                          f"({min(i + self.BATCH_SIZE, total_images)}/{total_images} images)")
-                    
-                    results = self._process_image_batch(batch)
-                    
-                    for path, bib_numbers in results:
-                        processed_count += 1
-                        total_detections += len(bib_numbers)
-                        
-                print(f"\nProcessing complete:")
-                print(f"Processed {processed_count}/{total_images} images")
-                print(f"Total bib numbers detected: {total_detections}")
-                return
-
-            self.logger.error("Please provide a valid image file or directory path")
-            
-        except Exception as e:
-            self.logger.error(f"Error processing path: {str(e)}", exc_info=True)
-
-    def process_firestore_folders(self, folder_names: Optional[List[str]] = None) -> None:
-        """Process images from Firestore storage."""
-        if self.mode != 'firestore':
-            self.logger.error("Error: Must be in firestore mode to process Firestore folders")
-            return
-            
-        try:
-            process_new_images(folder_names)
-        except Exception as e:
-            self.logger.error(f"Error processing Firestore folders: {str(e)}", exc_info=True)
-
-    def _print_results(self, image_name: str, bib_numbers: List[str]) -> None:
-        """Print detection results in a formatted way."""
-        print("\nResults:")
-        print("-" * 50)
-        print(f"Image: {image_name}")
-        if bib_numbers:
-            print(f"Detected numbers: {', '.join(map(str, bib_numbers))}")
-        else:
-            print("No numbers detected")
-        print("-" * 50)
+            if image_batch:
+                logger.info(f"Processing batch of {len(image_batch)} images")
+                batch_results = router.process_image_batch(image_batch)
+                results.update(batch_results)
+        
+        return {
+            'success': True,
+            'meet_id': meet_id,
+            'results': results
+        }
+        
+    except Exception as e:
+        logger.error(f"Error processing photos: {str(e)}")
+        logger.error(traceback.format_exc())
+        return {
+            'success': False,
+            'error': str(e)
+        }
 
 def main():
+    parser = argparse.ArgumentParser(description='Process bib detection for uploaded images')
+    parser.add_argument('--meet-id', required=False, help='Meeting ID')
+    parser.add_argument('--photos', required=False, help='JSON array of photo paths')
+    parser.add_argument('--photo-ids', required=False, help='JSON array of photo IDs')
+    
+    args = parser.parse_args()
+    
     try:
-        # Parse command line arguments
-        if len(sys.argv) < 2:
-            print("Usage: python main_bib.py [local|firestore] [path_to_image_or_directory]")
+        # If specific photos are provided, process them
+        if args.meet_id and args.photos:
+            logger.info("Starting specific photo processing")
+            photo_paths = json.loads(args.photos)
+            photo_ids = json.loads(args.photo_ids) if args.photo_ids else [None] * len(photo_paths)
+            results = process_specific_photos(args.meet_id, photo_paths, photo_ids)
+            
+            # Only print the JSON output
+            print(json.dumps(results, indent=2))
+            sys.exit(0 if results['success'] else 1)
+        else:
+            logger.error("Required arguments missing")
             sys.exit(1)
-
-        mode = sys.argv[1].lower()
-        if mode not in ['local', 'firestore']:
-            print("Invalid mode. Use 'local' or 'firestore'")
-            sys.exit(1)
-
-        # Initialize runner
-        runner = BibDetectionRunner(mode)
-
-        # Process based on mode
-        if mode == 'local':
-            if len(sys.argv) < 3:
-                print("Please provide a path to an image or directory")
-                sys.exit(1)
-            path = sys.argv[2]
-            runner.process_local_path(path)
-        else:  # firestore mode
-            folders = sys.argv[2:] if len(sys.argv) > 2 else None
-            runner.process_firestore_folders(folders)
-
+            
     except Exception as e:
-        logging.error(f"Error in main: {str(e)}", exc_info=True)
+        logger.error(f"Main function error: {str(e)}")
+        logger.error(traceback.format_exc())
+        error_result = {
+            'success': False,
+            'error': str(e)
+        }
+        print(json.dumps(error_result))
         sys.exit(1)
 
 if __name__ == '__main__':

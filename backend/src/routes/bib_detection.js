@@ -1,4 +1,4 @@
-// routes/bib_detection.js
+// bib_detection.js
 import express from 'express';
 import { spawn } from 'child_process';
 import path from 'path';
@@ -8,23 +8,38 @@ const router = express.Router();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// routes/bib_detection.js
 router.post('/api/meet/:id/detect-bibs', async (req, res) => {
   try {
-    const { photoPaths } = req.body;
+    const { photoPaths, photoIds } = req.body;
     const meetId = req.params.id;
 
     console.log('Starting bib detection for meet:', meetId);
     console.log('Photo paths:', photoPaths);
+    console.log('Photo IDs:', photoIds);
 
-    if (!photoPaths || !Array.isArray(photoPaths)) {
-      return res.status(400).json({ error: 'Invalid photo paths provided' });
+    if (!photoIds || !Array.isArray(photoIds) || photoIds.length === 0) {
+      return res.status(400).json({ error: 'Invalid photo IDs provided' });
     }
 
-    // Spawn Python process
+    // Filter out null or undefined paths
+    const validPaths = photoPaths?.filter(path => path != null) || [];
+    const validIds = photoIds.filter((_, index) => photoPaths[index] != null);
+
+    if (validPaths.length === 0) {
+      return res.status(400).json({ error: 'No valid photo paths provided' });
+    }
+
+    if (validPaths.length !== validIds.length) {
+      return res.status(400).json({ error: 'Mismatch between valid photo paths and IDs' });
+    }
+
+    // Spawn Python process with additional photoIds parameter
     const pythonProcess = spawn('python', [
-      path.join(__dirname, '..', '..', 'bib_detection', 'image_router.py'),  // Adjusted path
+      path.join(__dirname, '..', '..', 'bib_detection', 'image_router.py'),
       '--meet-id', meetId,
-      '--photos', JSON.stringify(photoPaths)
+      '--photos', JSON.stringify(validPaths),
+      '--photo-ids', JSON.stringify(validIds)
     ]);
 
     let dataString = '';
@@ -83,5 +98,4 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
-
 export default router;

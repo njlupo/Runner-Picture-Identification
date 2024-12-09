@@ -18,10 +18,7 @@ from large_image_processing import BibNumberDetector as LargeImageDetector
 import argparse
 import json
 import sys
-
-
-
-
+import traceback
 
 # Configure logging
 logging.basicConfig(
@@ -30,19 +27,16 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-
-
-
-
-
-
-
-
 class BibDetectionRouter:
     def __init__(self, initialize_firebase=True):
-        # Setup logging
+        # Setup logging first
         self.logger = logging.getLogger(__name__)
-        self._setup_logging()
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter(
+            '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+        ))
+        self.logger.addHandler(handler)
+        self.logger.setLevel(logging.INFO)
         
         # Initialize core detectors
         self.small_detector = SmallImageDetector()
@@ -57,17 +51,6 @@ class BibDetectionRouter:
         # Initialize Firebase if requested
         if initialize_firebase:
             self.initialize_firebase()
-
-    def _setup_logging(self):
-        """Configure logging with proper formatting."""
-        logging.basicConfig(
-            level=logging.INFO,
-            format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-            handlers=[
-                logging.FileHandler('bib_detection.log'),
-                logging.StreamHandler()
-            ]
-        )
 
     def initialize_firebase(self):
         """Initialize Firebase with error handling."""
@@ -106,85 +89,16 @@ class BibDetectionRouter:
             return len(image_data.getvalue()) if isinstance(image_data, io.BytesIO) else len(image_data)
         return 0
 
-    def get_safe_document_id(self, image_path: str) -> str:
-        """Convert image path to a safe document ID."""
-        return image_path.replace('/', '_')
-
-    def batch_check_processed(self, image_paths: List[str]) -> Dict[str, bool]:
-        """Check if multiple images are processed in batch."""
-        result = {}
-        unchecked = []
+    def process_image_batch(self, image_batch: List[Tuple[bytes, str, str]]) -> Dict[str, List[str]]:
+        """Process multiple images in batch.
         
-        # Check cache first
-        for path in image_paths:
-            cache_key = f"processed:{path}"
-            if cache_key in self.processed_cache:
-                result[path] = self.processed_cache[cache_key]
-            else:
-                unchecked.append(path)
-        
-        if not unchecked:
-            return result
-            
-        # Group by folder for efficient querying
-        folder_groups = {}
-        for path in unchecked:
-            folder = Path(path).parent.name or "root"
-            if folder not in folder_groups:
-                folder_groups[folder] = []
-            folder_groups[folder].append(path)
-        
-        # Batch query each folder
-        for folder, paths in folder_groups.items():
-            refs = [
-                self.db.collection('picture_metadata').document(folder)
-                    .collection('images').document(self.get_safe_document_id(Path(p).name))
-                for p in paths
-            ]
-            
-            # Get documents in batches of 10 (Firestore limit)
-            for i in range(0, len(refs), 10):
-                batch_refs = refs[i:i+10]
-                docs = self.db.get_all(batch_refs)
-                
-                for path, doc in zip(paths[i:i+10], docs):
-                    is_processed = doc.exists
-                    result[path] = is_processed
-                    self.processed_cache[f"processed:{path}"] = is_processed
-        
-        return result
-
-    def list_unprocessed_images(self, folder_name: str) -> List[str]:
-        """List all unprocessed images efficiently."""
-        try:
-            blobs = list(self.bucket.list_blobs(prefix=folder_name + '/'))
-            all_images = [blob.name for blob in blobs 
-                         if blob.name.lower().endswith(('.jpg', '.png', '.jpeg', '.gif'))]
-
-            if not all_images:
-                return []
-
-            # Batch check processed status
-            processed_status = self.batch_check_processed(all_images)
-            unprocessed = [path for path, processed in processed_status.items() 
-                         if not processed]
-
-            self.logger.info(
-                f'Found {len(unprocessed)} unprocessed images out of {len(all_images)} '
-                f'total images in "{folder_name}"'
-            )
-            return unprocessed
-
-        except Exception as e:
-            self.logger.error(f"Error listing images: {str(e)}", exc_info=True)
-            return []
-
-    def process_image_batch(self, image_batch: List[Tuple[bytes, str]]) -> Dict[str, List[str]]:
-        """Process multiple images in batch."""
+        Args:
+            image_batch: List of tuples containing (image_data, image_path, photo_id)
+        """
         results = {}
         folder_updates = defaultdict(lambda: {'detections': [], 'count': 0})
         
-        for image_data, image_path in image_batch:
+        for image_data, image_path, photo_id in image_batch:
             try:
                 # Process image
                 image_size = self.get_image_size(image_data)
@@ -201,6 +115,7 @@ class BibDetectionRouter:
                 folder_name = Path(image_path).parent.name or "root"
                 folder_updates[folder_name]['detections'].append({
                     'image_path': image_path,
+                    'photo_id': photo_id,  # Include photo_id in the detection data
                     'numbers': detected_numbers,
                     'confidence_scores': confidence_scores
                 })
@@ -242,16 +157,18 @@ class BibDetectionRouter:
                 
                 # Process detections
                 for detection in data['detections']:
-                    safe_id = self.get_safe_document_id(Path(detection['image_path']).name)
-                    doc_ref = folder_ref.collection('images').document(safe_id)
+                    # Use photo_id as document ID if available
+                    doc_id = detection.get('photo_id') or self.get_safe_document_id(Path(detection['image_path']).name)
+                    doc_ref = folder_ref.collection('images').document(doc_id)
                     
                     metadata = {
                         "image_name": Path(detection['image_path']).name,
                         "storage_path": detection['image_path'],
+                        "photo_id": detection.get('photo_id'),  # Include photo_id in metadata
                         "detected_at": datetime.now().isoformat(),
                         "meet_id": folder_name,
                         "detections": [
-                            {"bib_number": num, "confidence": detection['confidence_scores'][num]}
+                            {"bib_number": num, "confidence": detection['confidence_scores'].get(num, 0)}
                             for num in detection['numbers']
                         ],
                         "processed": True
@@ -272,55 +189,25 @@ class BibDetectionRouter:
             self.logger.error(f"Error in batch upload: {str(e)}", exc_info=True)
             raise
 
-    def get_photos_by_bib_numbers(self, bib_numbers: List[str], meet_id: str) -> Dict[str, List[Dict]]:
-        """Get photos for multiple bib numbers efficiently."""
-        cache_key = f"photos:{meet_id}:{','.join(sorted(bib_numbers))}"
-        if cache_key in self.folder_cache:
-            return self.folder_cache[cache_key]
-        
-        try:
-            # Query for all matching photos in one request
-            photos_query = (self.db.collection('picture_metadata')
-                          .document(meet_id)
-                          .collection('images')
-                          .where('detections.bib_number', 'in', bib_numbers)
-                          .stream())
-            
-            results = defaultdict(list)
-            for doc in photos_query:
-                photo_data = doc.to_dict()
-                for detection in photo_data.get('detections', []):
-                    bib_number = str(detection.get('bib_number'))
-                    if bib_number in bib_numbers:
-                        results[bib_number].append({
-                            'photo_id': doc.id,
-                            'storage_path': photo_data.get('storage_path'),
-                            'confidence': detection.get('confidence'),
-                            'detected_at': photo_data.get('detected_at')
-                        })
-            
-            # Cache results
-            self.folder_cache[cache_key] = dict(results)
-            return dict(results)
-            
-        except Exception as e:
-            self.logger.error(f"Error getting photos: {str(e)}", exc_info=True)
-            return {}
+    def get_safe_document_id(self, image_path: str) -> str:
+        """Convert image path to a safe document ID."""
+        return Path(image_path).name.replace('/', '_')
 
 
-
-
-
-
-
-
-# [Keep your existing BibDetectionRouter class as is]
-
-def process_specific_photos(meet_id: str, photo_paths: List[str]) -> Dict:
-    """Process specific photos and return results."""
+def process_specific_photos(meet_id: str, photo_paths: List[str], photo_ids: List[str]) -> Dict:
+    """Process specific photos and return results.
+    
+    Args:
+        meet_id: Meeting ID
+        photo_paths: List of photo paths in storage
+        photo_ids: List of photo IDs corresponding to the paths
+    """
     try:
         logger.info(f"Processing {len(photo_paths)} photos for meet {meet_id}")
         router = BibDetectionRouter()
+        
+        if len(photo_paths) != len(photo_ids):
+            raise ValueError("Number of photo paths doesn't match number of photo IDs")
         
         # Process images in batches
         batch_size = 50
@@ -328,14 +215,15 @@ def process_specific_photos(meet_id: str, photo_paths: List[str]) -> Dict:
         
         for i in range(0, len(photo_paths), batch_size):
             batch_paths = photo_paths[i:i + batch_size]
+            batch_ids = photo_ids[i:i + batch_size]
             image_batch = []
             
             # Download batch
-            for path in batch_paths:
+            for path, photo_id in zip(batch_paths, batch_ids):
                 try:
-                    logger.info(f"Downloading {path}")
+                    logger.info(f"Downloading {path} (ID: {photo_id})")
                     blob = router.bucket.blob(path)
-                    image_batch.append((blob.download_as_bytes(), path))
+                    image_batch.append((blob.download_as_bytes(), path, photo_id))
                 except Exception as e:
                     logger.error(f"Error downloading {path}: {str(e)}")
                     continue
@@ -364,6 +252,7 @@ def main():
     parser = argparse.ArgumentParser(description='Process bib detection for uploaded images')
     parser.add_argument('--meet-id', required=False, help='Meeting ID')
     parser.add_argument('--photos', required=False, help='JSON array of photo paths')
+    parser.add_argument('--photo-ids', required=False, help='JSON array of photo IDs')
     
     args = parser.parse_args()
     
@@ -372,16 +261,15 @@ def main():
         if args.meet_id and args.photos:
             logger.info("Starting specific photo processing")
             photo_paths = json.loads(args.photos)
-            results = process_specific_photos(args.meet_id, photo_paths)
+            photo_ids = json.loads(args.photo_ids) if args.photo_ids else [None] * len(photo_paths)
+            results = process_specific_photos(args.meet_id, photo_paths, photo_ids)
             
             # Ensure we're only printing the JSON output
             print(json.dumps(results, indent=2))
             sys.exit(0 if results['success'] else 1)
         else:
-            # If no specific photos provided, run the original process_new_images function
-            logger.info("Starting general photo processing")
-            process_new_images()
-            sys.exit(0)
+            logger.error("Required arguments missing")
+            sys.exit(1)
             
     except Exception as e:
         logger.error(f"Main function error: {str(e)}")
