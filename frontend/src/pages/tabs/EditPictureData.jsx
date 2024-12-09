@@ -84,16 +84,17 @@ const EditPictureDataTab = ({ eventData }) => {
     });
   };
 
+
   const saveEdit = async (photoIndex, detectionIndex) => {
     const photo = photos[photoIndex];
     const editKey = `${photoIndex}-${detectionIndex}`;
     const editData = editingState[editKey];
-
+  
     if (!editData) return;
-
+  
     try {
       setIsSaving(prev => ({ ...prev, [editKey]: true }));
-
+  
       const updatedMetadata = {
         ...photo.metadata,
         detections: photo.metadata.detections.map((detection, idx) => 
@@ -104,31 +105,35 @@ const EditPictureDataTab = ({ eventData }) => {
           } : detection
         )
       };
-
+  
+      // Use the photo's ID from metadata consistently
       const response = await fetch(
-        `http://localhost:3001/api/metadata/${eventData.id}/${photo.metadata.id}`,
+        `http://localhost:3001/api/metadata/${eventData.id}/${photo.id}`, // Use photo.id instead of metadata.id
         {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify(updatedMetadata)
+          body: JSON.stringify({
+            ...updatedMetadata,
+            storage_path: photo.storage_path // Preserve storage path
+          })
         }
       );
-
+  
       if (!response.ok) {
         throw new Error('Failed to update metadata');
       }
-
+  
       setPhotos(prev => prev.map((p, idx) => 
         idx === photoIndex ? {
           ...p,
           metadata: updatedMetadata
         } : p
       ));
-
+  
       cancelEdit(photoIndex, detectionIndex);
-
+  
     } catch (err) {
       console.error('Error saving metadata:', err);
       setError(`Failed to save changes: ${err.message}`);
@@ -140,7 +145,7 @@ const EditPictureDataTab = ({ eventData }) => {
       });
     }
   };
-
+  
   const startAddingBib = (photoIndex) => {
     setAddingBib(prev => ({
       ...prev,
@@ -178,60 +183,64 @@ const EditPictureDataTab = ({ eventData }) => {
     });
   };
 
-  const saveNewBib = async (photoIndex) => {
-    const photo = photos[photoIndex];
-    const newBib = newBibData[photoIndex];
 
-    if (!newBib?.bib_number) return;
+// Update saveNewBib function as well
+const saveNewBib = async (photoIndex) => {
+  const photo = photos[photoIndex];
+  const newBib = newBibData[photoIndex];
 
-    try {
-      setIsSaving(prev => ({ ...prev, [photoIndex]: true }));
+  if (!newBib?.bib_number) return;
 
-      const updatedMetadata = {
-        image_name: photo.filename,
-        processed: true,
-        detected_at: new Date().toISOString(),
-        detections: [{
-          bib_number: newBib.bib_number,
-          confidence: newBib.confidence || 1.0
-        }]
-      };
+  try {
+    setIsSaving(prev => ({ ...prev, [photoIndex]: true }));
 
-      const response = await fetch(
-        `http://localhost:3001/api/metadata/${eventData.id}/${photo.filename}`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(updatedMetadata)
-        }
-      );
+    const updatedMetadata = {
+      image_name: photo.filename,
+      storage_path: photo.storage_path, // Include storage path
+      processed: true,
+      detected_at: new Date().toISOString(),
+      detections: [{
+        bib_number: newBib.bib_number,
+        confidence: newBib.confidence || 1.0
+      }]
+    };
 
-      if (!response.ok) {
-        throw new Error('Failed to update metadata');
+    // Use photo.id consistently for the endpoint
+    const response = await fetch(
+      `http://localhost:3001/api/metadata/${eventData.id}/${photo.id}`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updatedMetadata)
       }
+    );
 
-      setPhotos(prev => prev.map((p, idx) => 
-        idx === photoIndex ? {
-          ...p,
-          metadata: updatedMetadata
-        } : p
-      ));
-
-      cancelAddBib(photoIndex);
-
-    } catch (err) {
-      console.error('Error saving new bib:', err);
-      setError(`Failed to save new bib: ${err.message}`);
-    } finally {
-      setIsSaving(prev => {
-        const newState = { ...prev };
-        delete newState[photoIndex];
-        return newState;
-      });
+    if (!response.ok) {
+      throw new Error('Failed to update metadata');
     }
-  };
+
+    setPhotos(prev => prev.map((p, idx) => 
+      idx === photoIndex ? {
+        ...p,
+        metadata: updatedMetadata
+      } : p
+    ));
+
+    cancelAddBib(photoIndex);
+
+  } catch (err) {
+    console.error('Error saving new bib:', err);
+    setError(`Failed to save new bib: ${err.message}`);
+  } finally {
+    setIsSaving(prev => {
+      const newState = { ...prev };
+      delete newState[photoIndex];
+      return newState;
+    });
+  }
+};
   
   const deleteDetection = async (photoIndex, detectionIndex) => {
     const photo = photos[photoIndex];

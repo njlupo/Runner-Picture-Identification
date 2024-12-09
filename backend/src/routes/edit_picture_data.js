@@ -43,55 +43,60 @@ router.get('/:meetId', async (req, res) => {
   }
 });
 
+
 router.put('/:meetId/:imageId', async (req, res) => {
-    try {
-      const { meetId, imageId } = req.params;
-      const updateData = req.body;
-      
-      console.log('Update data received:', updateData);
-      console.log(`Updating/creating metadata for image ${imageId} in meet ${meetId}`);
-  
-      const imageRef = db.collection('picture_metadata')
-        .doc(meetId)
-        .collection('images')
-        .doc(imageId);
-  
-      const doc = await imageRef.get();
-      
-      const baseMetadata = {
-        image_name: updateData.image_name || '',
-        processed: updateData.processed || false,
-        detections: updateData.detections || [],
-        detected_at: updateData.detected_at || null
-      };
-  
-      if (!doc.exists) {
-        await imageRef.set({
-          ...baseMetadata,
-          created_at: new Date().toISOString(),
-          last_updated: new Date().toISOString()
-        });
-      } else {
-        await imageRef.update({
-          ...updateData,
-          last_updated: new Date().toISOString()
-        });
-      }
-  
-      console.log('Successfully updated/created metadata');
-      res.json({
-        message: 'Successfully updated picture metadata',
-        id: imageId
+  try {
+    const { meetId, imageId } = req.params;
+    const updateData = req.body;
+    
+    console.log('Update data received:', updateData);
+    console.log(`Updating metadata for image ${imageId} in meet ${meetId}`);
+
+    // Reference to the specific image document using the image ID
+    const imageRef = db.collection('picture_metadata')
+      .doc(meetId)
+      .collection('images')
+      .doc(imageId);
+
+    const doc = await imageRef.get();
+    
+    const baseMetadata = {
+      image_name: updateData.image_name || '',
+      processed: updateData.processed || false,
+      detections: updateData.detections || [],
+      detected_at: updateData.detected_at || null,
+      storage_path: updateData.storage_path || null // Preserve storage path
+    };
+
+    if (!doc.exists) {
+      // If document doesn't exist, create it with all required fields
+      await imageRef.set({
+        ...baseMetadata,
+        created_at: new Date().toISOString(),
+        last_updated: new Date().toISOString()
       });
-  
-    } catch (error) {
-      console.error('Error updating picture metadata:', error);
-      res.status(500).json({
-        error: 'Failed to update picture metadata',
-        details: error.message
+    } else {
+      // If document exists, update only the provided fields
+      await imageRef.update({
+        ...updateData,
+        last_updated: new Date().toISOString()
       });
     }
-  });
+
+    console.log('Successfully updated/created metadata');
+    res.json({
+      message: 'Successfully updated picture metadata',
+      id: imageId
+    });
+
+  } catch (error) {
+    console.error('Error updating picture metadata:', error);
+    res.status(500).json({
+      error: 'Failed to update picture metadata',
+      details: error.message
+    });
+  }
+});
 
 // Delete picture metadata
 router.delete('/:meetId/:imageId', async (req, res) => {
