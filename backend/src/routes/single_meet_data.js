@@ -121,12 +121,13 @@ router.get('/:meetId', async (req, res) => {
   }
 });
 
-// Get meet photos
+// Get meet photos - Modified to use picture_metadata collection
 router.get('/:meetId/photos', async (req, res) => {
   try {
     const { meetId } = req.params;
     console.log('Fetching photos for meet:', meetId);
 
+    // Get meet data for storage path
     const meetDoc = await db.collection('meet_data_collection').doc(meetId).get();
     if (!meetDoc.exists) {
       return res.status(404).json({ error: 'Meet not found' });
@@ -137,47 +138,36 @@ router.get('/:meetId/photos', async (req, res) => {
     
     if (!folderPath) {
       console.log('No folder path found for meet');
-      return res.json([]); // Return empty array if no folder path
+      return res.json([]); 
     }
 
-    // Clean up the folder path
-    folderPath = folderPath
-      .replace('gs://', '')
-      .replace(`${BUCKET_NAME}/`, '')
-      .replace(/^\/+|\/+$/g, '');
+    // Get images from picture_metadata collection
+    const pictureMetadataRef = await db
+      .collection('picture_metadata')
+      .doc(meetId)
+      .collection('images')
+      .get();
 
-    console.log('Cleaned folder path:', folderPath);
-
-    // List all files in the folder
-    const bucket = storage.bucket(BUCKET_NAME);
-    const [files] = await bucket.getFiles({ prefix: folderPath });
-
-    console.log(`Found ${files.length} files in folder`);
-
-    // Generate signed URLs for each file
     const photos = await Promise.all(
-      files
-        .filter(file => {
-          const isImage = /\.(jpg|jpeg|png|gif)$/i.test(file.name);
-          const isFile = !file.name.endsWith('/');
-          return isImage && isFile;
-        })
-        .map(async (file) => {
-          try {
-            const url = await generateSignedUrl(file.name);
-            return {
-              id: file.name,
-              filename: file.name.split('/').pop(),
-              storage_path: file.name,
-              url,
-              uploaded_at: file.metadata.timeCreated,
-              contentType: file.metadata.contentType
-            };
-          } catch (err) {
-            console.error(`Error processing file ${file.name}:`, err);
-            return null;
-          }
-        })
+      pictureMetadataRef.docs.map(async (doc) => {
+        const data = doc.data();
+        try {
+          // Generate signed URL for each photo
+          const url = await generateSignedUrl(data.storage_path);
+          return {
+            id: doc.id,
+            filename: data.image_name,
+            storage_path: data.storage_path,
+            url,
+            uploaded_at: data.detected_at,
+            detections: data.detections || [],
+            processed: data.processed || false
+          };
+        } catch (err) {
+          console.error(`Error processing photo ${doc.id}:`, err);
+          return null;
+        }
+      })
     );
 
     const validPhotos = photos.filter(photo => photo !== null);
@@ -193,7 +183,7 @@ router.get('/:meetId/photos', async (req, res) => {
   }
 });
 
-// Upload photos
+// Upload photos - Modified to use picture_metadata collection
 router.post('/:meetId/photos', upload.array('photos'), async (req, res) => {
   try {
     const { meetId } = req.params;
@@ -206,7 +196,6 @@ router.post('/:meetId/photos', upload.array('photos'), async (req, res) => {
       return res.status(400).json({ error: 'No files uploaded' });
     }
 
-    // Get the meet document
     const meetDoc = await db.collection('meet_data_collection').doc(meetId).get();
     if (!meetDoc.exists) {
       return res.status(404).json({ error: 'Meet not found' });
@@ -219,7 +208,6 @@ router.post('/:meetId/photos', upload.array('photos'), async (req, res) => {
       return res.status(400).json({ error: 'No storage folder configured for this meet' });
     }
 
-    // Clean up the folder path
     folderPath = folderPath
       .replace('gs://', '')
       .replace(`${BUCKET_NAME}/`, '')
@@ -228,10 +216,8 @@ router.post('/:meetId/photos', upload.array('photos'), async (req, res) => {
     const bucket = storage.bucket(BUCKET_NAME);
     const uploadPromises = uploadedFiles.map(async (file, index) => {
       try {
-        // Use custom name if provided, otherwise generate one
         let fileName;
         if (customNames[index]) {
-          // Clean up custom name and add timestamp to ensure uniqueness
           const cleanName = customNames[index]
             .replace(/[^a-zA-Z0-9-_\.]/g, '_')
             .toLowerCase();
@@ -250,7 +236,7 @@ router.post('/:meetId/photos', upload.array('photos'), async (req, res) => {
 
         console.log(`Uploading file: ${fileName} to path: ${filePath}`);
 
-        // Upload with metadata
+        // Upload the file to Firebase Storage
         await fileRef.save(file.buffer, {
           metadata: {
             contentType: file.mimetype,
@@ -270,28 +256,29 @@ router.post('/:meetId/photos', upload.array('photos'), async (req, res) => {
           expires: Date.now() + 3600 * 1000
         });
 
-        // Add to Firestore
-        const photoDoc = await db.collection('meet_data_collection')
+        // Create a unique photo ID
+        const photoId = uuidv4();
+
+        // Add initial metadata to picture_metadata collection
+        await db.collection('picture_metadata')
           .doc(meetId)
-          .collection('photos')
-          .add({
+          .collection('images')
+          .doc(photoId)
+          .set({
+            image_name: fileName,
             storage_path: filePath,
-            filename: fileName,
-            original_name: file.originalname,
-            custom_name: customNames[index] || null,
-            uploaded_at: new Date().toISOString(),
-            mime_type: file.mimetype,
-            size: file.size,
-            url: signedUrl
+            photo_id: photoId,
+            meet_id: meetId,
+            detected_at: new Date().toISOString(),
+            processed: false,
+            detections: []
           });
 
         return {
-          id: photoDoc.id,
+          id: photoId,
           filename: fileName,
-          original_name: file.originalname,
-          custom_name: customNames[index] || null,
-          url: signedUrl,
-          uploaded_at: new Date().toISOString()
+          storage_path: filePath,
+          url: signedUrl
         };
       } catch (err) {
         console.error(`Error uploading file ${file.originalname}:`, err);
