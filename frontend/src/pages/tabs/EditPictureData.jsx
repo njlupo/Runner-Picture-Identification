@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, AlertCircle, Edit2, Save, X, Plus } from 'lucide-react';
+import { Loader2, AlertCircle, Edit2, Save, X, Plus, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 const EditPictureDataTab = ({ eventData }) => {
@@ -56,6 +56,64 @@ const EditPictureDataTab = ({ eventData }) => {
     }
   };
 
+
+
+
+  const deletePhoto = async (photoIndex) => {
+    const photo = photos[photoIndex];
+  
+    if (!window.confirm('Are you sure you want to delete this photo? This action cannot be undone.')) {
+      return;
+    }
+  
+    try {
+      setIsSaving(prev => ({ ...prev, [photoIndex]: true }));
+  
+      // Make sure we're using the correct ID and storage path
+      console.log('Deleting photo:', {
+        id: photo.id,
+        storagePath: photo.storage_path,
+        meetId: eventData.id
+      });
+  
+      const response = await fetch(
+        `http://localhost:3001/api/metadata/${eventData.id}/${photo.id}`,
+        {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            storagePath: photo.storage_path
+          })
+        }
+      );
+  
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to delete photo');
+      }
+  
+      // Remove photo from local state
+      setPhotos(prev => prev.filter((_, idx) => idx !== photoIndex));
+  
+    } catch (err) {
+      console.error('Error deleting photo:', err);
+      setError(`Failed to delete photo: ${err.message}`);
+    } finally {
+      setIsSaving(prev => {
+        const newState = { ...prev };
+        delete newState[photoIndex];
+        return newState;
+      });
+    }
+  };
+
+
+
+
+
+
   const startEditing = (photoIndex, detectionIndex) => {
     setEditingState(prev => ({
       ...prev,
@@ -84,16 +142,17 @@ const EditPictureDataTab = ({ eventData }) => {
     });
   };
 
+
   const saveEdit = async (photoIndex, detectionIndex) => {
     const photo = photos[photoIndex];
     const editKey = `${photoIndex}-${detectionIndex}`;
     const editData = editingState[editKey];
-
+  
     if (!editData) return;
-
+  
     try {
       setIsSaving(prev => ({ ...prev, [editKey]: true }));
-
+  
       const updatedMetadata = {
         ...photo.metadata,
         detections: photo.metadata.detections.map((detection, idx) => 
@@ -104,31 +163,35 @@ const EditPictureDataTab = ({ eventData }) => {
           } : detection
         )
       };
-
+  
+      // Use the photo's ID from metadata consistently
       const response = await fetch(
-        `http://localhost:3001/api/metadata/${eventData.id}/${photo.metadata.id}`,
+        `http://localhost:3001/api/metadata/${eventData.id}/${photo.id}`, // Use photo.id instead of metadata.id
         {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify(updatedMetadata)
+          body: JSON.stringify({
+            ...updatedMetadata,
+            storage_path: photo.storage_path // Preserve storage path
+          })
         }
       );
-
+  
       if (!response.ok) {
         throw new Error('Failed to update metadata');
       }
-
+  
       setPhotos(prev => prev.map((p, idx) => 
         idx === photoIndex ? {
           ...p,
           metadata: updatedMetadata
         } : p
       ));
-
+  
       cancelEdit(photoIndex, detectionIndex);
-
+  
     } catch (err) {
       console.error('Error saving metadata:', err);
       setError(`Failed to save changes: ${err.message}`);
@@ -140,7 +203,7 @@ const EditPictureDataTab = ({ eventData }) => {
       });
     }
   };
-
+  
   const startAddingBib = (photoIndex) => {
     setAddingBib(prev => ({
       ...prev,
@@ -178,60 +241,64 @@ const EditPictureDataTab = ({ eventData }) => {
     });
   };
 
-  const saveNewBib = async (photoIndex) => {
-    const photo = photos[photoIndex];
-    const newBib = newBibData[photoIndex];
 
-    if (!newBib?.bib_number) return;
+// Update saveNewBib function as well
+const saveNewBib = async (photoIndex) => {
+  const photo = photos[photoIndex];
+  const newBib = newBibData[photoIndex];
 
-    try {
-      setIsSaving(prev => ({ ...prev, [photoIndex]: true }));
+  if (!newBib?.bib_number) return;
 
-      const updatedMetadata = {
-        image_name: photo.filename,
-        processed: true,
-        detected_at: new Date().toISOString(),
-        detections: [{
-          bib_number: newBib.bib_number,
-          confidence: newBib.confidence || 1.0
-        }]
-      };
+  try {
+    setIsSaving(prev => ({ ...prev, [photoIndex]: true }));
 
-      const response = await fetch(
-        `http://localhost:3001/api/metadata/${eventData.id}/${photo.filename}`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(updatedMetadata)
-        }
-      );
+    const updatedMetadata = {
+      image_name: photo.filename,
+      storage_path: photo.storage_path, // Include storage path
+      processed: true,
+      detected_at: new Date().toISOString(),
+      detections: [{
+        bib_number: newBib.bib_number,
+        confidence: newBib.confidence || 1.0
+      }]
+    };
 
-      if (!response.ok) {
-        throw new Error('Failed to update metadata');
+    // Use photo.id consistently for the endpoint
+    const response = await fetch(
+      `http://localhost:3001/api/metadata/${eventData.id}/${photo.id}`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updatedMetadata)
       }
+    );
 
-      setPhotos(prev => prev.map((p, idx) => 
-        idx === photoIndex ? {
-          ...p,
-          metadata: updatedMetadata
-        } : p
-      ));
-
-      cancelAddBib(photoIndex);
-
-    } catch (err) {
-      console.error('Error saving new bib:', err);
-      setError(`Failed to save new bib: ${err.message}`);
-    } finally {
-      setIsSaving(prev => {
-        const newState = { ...prev };
-        delete newState[photoIndex];
-        return newState;
-      });
+    if (!response.ok) {
+      throw new Error('Failed to update metadata');
     }
-  };
+
+    setPhotos(prev => prev.map((p, idx) => 
+      idx === photoIndex ? {
+        ...p,
+        metadata: updatedMetadata
+      } : p
+    ));
+
+    cancelAddBib(photoIndex);
+
+  } catch (err) {
+    console.error('Error saving new bib:', err);
+    setError(`Failed to save new bib: ${err.message}`);
+  } finally {
+    setIsSaving(prev => {
+      const newState = { ...prev };
+      delete newState[photoIndex];
+      return newState;
+    });
+  }
+};
   
   const deleteDetection = async (photoIndex, detectionIndex) => {
     const photo = photos[photoIndex];
@@ -339,6 +406,9 @@ const EditPictureDataTab = ({ eventData }) => {
   
 
 
+
+
+
     if (error) {
       return (
         <Alert variant="destructive">
@@ -358,7 +428,7 @@ const EditPictureDataTab = ({ eventData }) => {
               Race Photos & Bib Detection
             </CardTitle>
           </CardHeader>
-    
+
           <CardContent className="pt-6">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-16">
@@ -376,6 +446,23 @@ const EditPictureDataTab = ({ eventData }) => {
                     <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-transparent to-transparent opacity-80 z-10" />
                     
                     <CardContent className="p-5 relative z-20">
+                      {/* Delete Button */}
+                      <div className="absolute top-2 right-2 z-30">
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => deletePhoto(photoIndex)}
+                          disabled={isSaving[photoIndex]}
+                          className="bg-red-600/20 border-red-500/50 hover:bg-red-500 hover:text-white transition-colors"
+                        >
+                          {isSaving[photoIndex] ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
+                        </Button>
+                      </div>
+
                       {/* Image Container */}
                       <div className="relative mb-5 rounded-lg overflow-hidden bg-gray-900/50 border border-gray-700/50">
                         <div className="relative pt-[75%]">
@@ -386,7 +473,7 @@ const EditPictureDataTab = ({ eventData }) => {
                           />
                         </div>
                       </div>
-    
+
                       <div className="space-y-5">
                         {/* Image Details */}
                         <div>
@@ -403,7 +490,7 @@ const EditPictureDataTab = ({ eventData }) => {
                             </p>
                           </div>
                         </div>
-    
+
                         {/* Detection Info */}
                         <div>
                           <div className="flex justify-between items-center mb-3">
@@ -463,7 +550,7 @@ const EditPictureDataTab = ({ eventData }) => {
                                 </div>
                               )}
                             </div>
-    
+
                             {/* Add Bib Form */}
                             {addingBib[photoIndex] && (
                               <div className="bg-blue-900/20 border border-blue-500/30 p-4 rounded-lg">
@@ -515,12 +602,12 @@ const EditPictureDataTab = ({ eventData }) => {
                                 </div>
                               </div>
                             )}
-    
+
                             {/* Detections List */}
                             {photo.metadata.detections?.map((detection, detectionIndex) => {
                               const isEditing = editingState[`${photoIndex}-${detectionIndex}`];
                               const isSavingThis = isSaving[`${photoIndex}-${detectionIndex}`];
-    
+
                               return (
                                 <div 
                                   key={detectionIndex} 
@@ -620,7 +707,7 @@ const EditPictureDataTab = ({ eventData }) => {
             )}
           </CardContent>
         </Card>
-    
+
         <div className="text-sm text-gray-500">
           Debug Info:
           <pre className="mt-2 p-4 bg-gray-800/50 rounded-lg overflow-auto font-mono text-xs">

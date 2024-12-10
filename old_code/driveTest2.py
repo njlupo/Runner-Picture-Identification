@@ -58,7 +58,7 @@ class LocalBibNumberDetector:
         try:
             text = text.strip()
             # Look for 4-5 digit numbers (typical for race bibs)
-            numbers = re.findall(r'\d{4,5}', text)
+            numbers = re.findall(r'\d{3,5}', text)
             
             if numbers:
                 number = numbers[0]
@@ -67,6 +67,9 @@ class LocalBibNumberDetector:
                     required_confidence = 0.45  # Lowered threshold
                 elif len(number) == 4:
                     required_confidence = 0.50  # Lowered threshold
+                elif len(number) == 3:
+                    required_confidence = 0.50  # Lowered threshold
+
                 else:
                     return None
                     
@@ -196,10 +199,16 @@ class LocalBibNumberDetector:
 
 def main():
     # Replace with your image path
-    image_path = r"C:\Users\nlupo\Runner-Picture-Identification\PhotoTest\test11.JPG"
+    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\PhotoTest\test11.JPG"
     # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\PhotoTest\15642.jpg"
     # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\PhotoTest\12756.jpg"
-    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\PhotoTest\12783.jpeg"
+    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\frontend\public\images\9.jpg"
+    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\frontend\public\images\1.jpg"
+    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\frontend\public\images\2.jpg"
+    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\frontend\public\images\3.jpg"
+    image_path = r"C:\Users\nlupo\Runner-Picture-Identification\frontend\public\images\15.jpg"
+    # image_path = r"C:\Users\nlupo\Runner-Picture-Identification\frontend\public\images\16.jpg"
+    
 
 
     

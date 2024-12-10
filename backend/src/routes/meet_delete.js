@@ -38,7 +38,59 @@ const deleteStorageFolder = async (folderPath) => {
       console.error(`Error deleting storage folder ${folderPath}:`, error);
       throw error;
     }
-  };
+};
+
+const deletePictureMetadata = async (meetId) => {
+  try {
+    console.log(`Deleting picture metadata for meet ID: ${meetId}`);
+    
+    // Get the images subcollection
+    const imagesRef = db.collection('picture_metadata')
+      .doc(meetId)
+      .collection('images');
+    
+    const imagesSnapshot = await imagesRef.get();
+    
+    if (imagesSnapshot.empty) {
+      console.log('No picture metadata found');
+      // Still attempt to delete the main document even if no images found
+      await db.collection('picture_metadata').doc(meetId).delete();
+      return;
+    }
+
+    // Delete all images documents in batches
+    const batch = db.batch();
+    let count = 0;
+    let batchCount = 0;
+
+    for (const doc of imagesSnapshot.docs) {
+      batch.delete(doc.ref);
+      count++;
+
+      // Firestore batches are limited to 500 operations
+      if (count === 500) {
+        console.log(`Committing batch ${++batchCount} of picture metadata deletions...`);
+        await batch.commit();
+        batch = db.batch(); // Create new batch
+        count = 0;
+      }
+    }
+
+    // Commit any remaining deletions
+    if (count > 0) {
+      console.log('Committing final batch of picture metadata deletions...');
+      await batch.commit();
+    }
+
+    // Delete the main picture_metadata document
+    await db.collection('picture_metadata').doc(meetId).delete();
+    
+    console.log('Successfully deleted all picture metadata');
+  } catch (error) {
+    console.error('Error deleting picture metadata:', error);
+    throw error;
+  }
+};
 
 const deleteMeet = async (meetId) => {
   try {
@@ -61,7 +113,11 @@ const deleteMeet = async (meetId) => {
 
     const storageFolder = meetData.storage?.folder_path;
 
-    // 2. Delete all entries subcollection documents
+    // 2. Delete picture metadata (including all image documents)
+    console.log('Deleting picture metadata...');
+    await deletePictureMetadata(meetId);
+
+    // 3. Delete all entries subcollection documents
     console.log('Deleting entries subcollection...');
     const entriesRef = meetRef.collection('entries');
     const entriesSnapshot = await entriesRef.get();
@@ -75,16 +131,16 @@ const deleteMeet = async (meetId) => {
     
     console.log(`Found ${deletedEntries} entries to delete`);
     
-    // 3. Delete the main meet document
+    // 4. Delete the main meet document
     console.log('Adding main meet document to deletion batch...');
     batch.delete(meetRef);
     
-    // 4. Commit the batch
+    // 5. Commit the batch
     console.log('Committing Firestore deletion batch...');
     await batch.commit();
     console.log('Successfully deleted Firestore documents');
     
-    // 5. Delete storage files if folder path exists
+    // 6. Delete storage files if folder path exists
     if (storageFolder) {
       await deleteStorageFolder(storageFolder);
     } else {

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ImageIcon, Upload, Loader2, X, CheckCircle2, Edit2, Save, Scan } from 'lucide-react';
+import { ImageIcon, Upload, Loader2, X, CheckCircle2, Edit2, Save } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 const DetectAfterUploadTab = ({ eventData }) => {
@@ -155,7 +155,7 @@ const DetectAfterUploadTab = ({ eventData }) => {
       setError(null);
       setUploadStatus('Preparing files for upload...');
       setUploadProgress(0);
-
+      
       const formData = new FormData();
       selectedFiles.forEach(({file, customFileName}) => {
         formData.append('photos', file);
@@ -165,84 +165,102 @@ const DetectAfterUploadTab = ({ eventData }) => {
       setUploadStatus(`Uploading ${selectedFiles.length} files...`);
       setUploadProgress(50);
 
+      // Upload the photos
       const response = await fetch(`http://localhost:3001/api/meet/${eventData.id}/photos`, {
         method: 'POST',
         body: formData
       });
 
-      const data = await response.json();
-      
+      const responseText = await response.text();
+      console.log('Raw response:', responseText);
+
+      let data;
+      try {
+        data = JSON.parse(responseText);
+      } catch (e) {
+        console.error('Failed to parse response:', e);
+        throw new Error('Invalid response from server');
+      }
+
       if (!response.ok) {
         throw new Error(data.error || 'Failed to upload photos');
       }
 
+      console.log('Upload response data:', data);
       setUploadStatus('Upload completed successfully!');
       setUploadProgress(100);
-      
-      // Fetch updated photos and wait for state to update
-      console.log('Fetching updated photos after upload');
-      const photosResponse = await fetch(`http://localhost:3001/api/meet/${eventData.id}/photos`);
-      const photosData = await photosResponse.json();
-      
-      if (!photosResponse.ok) {
-        throw new Error(photosData.error || 'Failed to fetch photos');
+
+      // Get the IDs and paths of the newly uploaded photos from the response
+      const uploadedPhotos = data.uploadedPhotos || [];
+      const uploadedPhotoIds = uploadedPhotos.map(photo => photo.id);
+      const uploadedPhotoPaths = uploadedPhotos.map(photo => `${eventData.id}/${photo.filename}`);
+
+      console.log('Uploaded photo IDs:', uploadedPhotoIds);
+      console.log('Uploaded photo paths:', uploadedPhotoPaths);
+
+      if (uploadedPhotoIds.length === 0 || uploadedPhotoPaths.length === 0) {
+        throw new Error('No photos were successfully uploaded');
       }
 
-      const sortedPhotos = photosData.sort((a, b) => 
-        new Date(b.uploaded_at) - new Date(a.uploaded_at)
-      );
-
-      setPhotos(sortedPhotos);
-      
-      // Wait for state to update
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      console.log('Starting bib detection with photos:', sortedPhotos);
-      const photoPaths = sortedPhotos.map(photo => photo.storage_path).filter(Boolean);
-      console.log('Photo paths for detection:', photoPaths);
-      
-      if (photoPaths.length === 0) {
-        throw new Error('No photos available for detection');
-      }
-
+      // Start bib detection only for the newly uploaded photos
       setDetectingBibs(true);
       setDetectionStatus('Starting bib detection...');
 
-      const detectionResponse = await fetch(`http://localhost:3001/api/meet/${eventData.id}/detect-bibs`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ photoPaths })
-      });
-
-      // Log the raw response text first
-      const rawText = await detectionResponse.text();
-      console.log('Raw detection response:', rawText);
-      
-      let detectionData;
       try {
-        detectionData = JSON.parse(rawText);
-      } catch (e) {
-        console.error('Failed to parse detection response:', e);
-        throw new Error('Invalid response from bib detection service');
-      }
+        const detectionResponse = await fetch(
+          `http://localhost:3001/api/meet/${eventData.id}/detect-bibs`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              photoPaths: uploadedPhotoPaths,
+              photoIds: uploadedPhotoIds 
+            })
+          }
+        );
 
-      if (!detectionResponse.ok) {
-        throw new Error(detectionData.error || 'Failed to start bib detection');
-      }
+        if (!detectionResponse.ok) {
+          const errorText = await detectionResponse.text();
+          console.error('Detection error response:', errorText);
+          let errorMessage = 'Failed to start bib detection';
+          try {
+            const errorData = JSON.parse(errorText);
+            errorMessage = errorData.error || errorData.details || errorMessage;
+          } catch (e) {
+            errorMessage = errorText || errorMessage;
+          }
+          throw new Error(errorMessage);
+        }
 
-      console.log('Bib detection completed successfully:', detectionData);
-      setDetectionStatus('Bib detection completed successfully!');
-      await fetchPhotos(); // Fetch one final time to get detection results
-      
-      setTimeout(() => {
-        setSelectedFiles([]);
-        setFilePreview([]);
-        setUploadStatus('');
-        setUploadProgress(0);
-        setDetectionStatus('');
-      }, 2000);
+        const detectionData = await detectionResponse.json();
+        console.log('Bib detection completed successfully:', detectionData);
+        setDetectionStatus('Bib detection completed successfully!');
+        
+        // Fetch final updated photos
+        const finalPhotosResponse = await fetch(`http://localhost:3001/api/meet/${eventData.id}/photos`);
+        const finalPhotosData = await finalPhotosResponse.json();
+        
+        if (finalPhotosResponse.ok) {
+          const finalSortedPhotos = finalPhotosData.sort((a, b) => 
+            new Date(b.uploaded_at) - new Date(a.uploaded_at)
+          );
+          setPhotos(finalSortedPhotos);
+        }
+        
+        // Clear upload state after successful completion
+        setTimeout(() => {
+          setSelectedFiles([]);
+          setFilePreview([]);
+          setUploadStatus('');
+          setUploadProgress(0);
+          setDetectionStatus('');
+        }, 2000);
+        
+      } catch (detectionError) {
+        console.error('Detection error:', detectionError);
+        setError(`Detection error: ${detectionError.message}`);
+        throw detectionError;
+      }
       
     } catch (err) {
       console.error('Process error:', err);
@@ -254,8 +272,6 @@ const DetectAfterUploadTab = ({ eventData }) => {
       setDetectingBibs(false);
     }
   };
-
-
 
   return (
     <div className="space-y-6">
