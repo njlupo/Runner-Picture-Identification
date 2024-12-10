@@ -1,4 +1,3 @@
-# image_router.py
 import os
 import io
 import cv2
@@ -6,6 +5,7 @@ import numpy as np
 from PIL import Image
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
+from concurrent.futures import ThreadPoolExecutor
 import logging
 from small_image_processing import BibNumberDetector as SmallImageDetector
 from large_image_processing import BibNumberDetector as LargeImageDetector
@@ -37,6 +37,7 @@ class BibDetectionRouter:
         self.small_detector = SmallImageDetector()
         self.large_detector = LargeImageDetector()
         self.size_threshold = 5000000  # 5MB threshold
+        self.max_workers = 4  # For parallel processing
 
     def get_image_size(self, image_data: bytes) -> int:
         """Get the size of image data in bytes."""
@@ -44,8 +45,8 @@ class BibDetectionRouter:
             return len(image_data.getvalue()) if isinstance(image_data, io.BytesIO) else len(image_data)
         return 0
 
-    def process_image(self, image_data: bytes, image_path: str) -> Tuple[List[str], Dict[str, float]]:
-        """Process a single image and return detections with confidence scores."""
+    def process_single_image(self, image_data: bytes, image_path: str, photo_id: str) -> Tuple[str, List[str], Dict[str, float]]:
+        """Process a single image and return path and detections."""
         try:
             # Convert bytes to image
             image = Image.open(io.BytesIO(image_data)).convert('RGB')
@@ -58,63 +59,68 @@ class BibDetectionRouter:
             # Process image
             detected_numbers, confidence_scores = detector.process_image(img_cv, image_path)
             
-            logger.info(f"Detected bib numbers in {image_path}: {', '.join(detected_numbers)}")
-            return detected_numbers, confidence_scores
+            return image_path, detected_numbers, confidence_scores
             
         except Exception as e:
             self.logger.error(f"Error processing {image_path}: {str(e)}")
-            return [], {}
+            return image_path, [], {}
 
     def process_image_batch(self, images: List[Dict]) -> Dict[str, Dict]:
-        """Process multiple images in batch.
-        
-        Args:
-            images: List of dictionaries containing image data and metadata
-                   Each dict should have: {
-                       'data': str (base64 encoded image),
-                       'path': str,
-                       'id': str
-                   }
-        Returns:
-            Dictionary mapping image paths to their detection results
-        """
+        """Process multiple images in parallel batch."""
         results = {}
         
-        for img in images:
-            try:
-                # Decode base64 image data
-                image_data = base64.b64decode(img['data'])
-                
-                detected_numbers, confidence_scores = self.process_image(
-                    image_data, 
-                    img['path']
-                )
-                
-                results[img['path']] = {
-                    'numbers': detected_numbers,
-                    'confidence_scores': confidence_scores,
-                    'photo_id': img['id']
-                }
-                
-            except Exception as e:
-                self.logger.error(f"Error processing {img['path']}: {str(e)}")
-                results[img['path']] = {
-                    'numbers': [],
-                    'confidence_scores': {},
-                    'photo_id': img['id'],
-                    'error': str(e)
-                }
+        # Process images in parallel
+        with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
+            future_to_img = {}
+            
+            for img in images:
+                try:
+                    # Decode base64 image data
+                    image_data = base64.b64decode(img['data'])
+                    
+                    future = executor.submit(
+                        self.process_single_image,
+                        image_data,
+                        img['path'],
+                        img.get('id')
+                    )
+                    future_to_img[future] = img
+                    
+                except Exception as e:
+                    self.logger.error(f"Error preparing {img['path']}: {str(e)}")
+                    results[img['path']] = {
+                        'numbers': [],
+                        'confidence_scores': {},
+                        'photo_id': img.get('id'),
+                        'error': str(e)
+                    }
+            
+            # Collect results
+            for future in future_to_img:
+                img = future_to_img[future]
+                try:
+                    image_path, detected_numbers, confidence_scores = future.result()
+                    
+                    results[image_path] = {
+                        'numbers': detected_numbers,
+                        'confidence_scores': confidence_scores,
+                        'photo_id': img.get('id')
+                    }
+                    
+                except Exception as e:
+                    self.logger.error(f"Error processing {img['path']}: {str(e)}")
+                    results[img['path']] = {
+                        'numbers': [],
+                        'confidence_scores': {},
+                        'photo_id': img.get('id'),
+                        'error': str(e)
+                    }
         
         return results
 
 
 def process_images(meet_id: str, data_file: str) -> Dict:
-    """Process images using data from a file.
-    
-    Args:
-        meet_id: Meeting ID
-        data_file: Path to JSON file containing image data
-    """
+    """Process images using data from a file."""
     try:
         # Read image data from file
         with open(data_file, 'r') as f:

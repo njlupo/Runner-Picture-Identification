@@ -1,205 +1,340 @@
-import numpy as np
+import os
+import io
 import cv2
-from scipy.ndimage import rotate
+import numpy as np
+from PIL import Image
+from pathlib import Path
+from datetime import datetime
+from typing import Dict, List, Set, Tuple, Optional
+from collections import Counter
 from paddleocr import PaddleOCR
 import re
-from collections import Counter
-from typing import Tuple, List, Dict
+import logging
+from dotenv import load_dotenv
+import firebase_admin
+from firebase_admin import credentials, storage, firestore
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import base64
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 class BibNumberDetector:
-    def __init__(self):
+    def __init__(self, initialize_firebase=True):
+        # Initialize Firebase if requested
+        if initialize_firebase:
+            if not firebase_admin._apps:
+                load_dotenv()
+                firebase_project_id = os.getenv('FIREBASE_PROJECT_ID')
+                firebase_storage_bucket = os.getenv('FIREBASE_STORAGE_BUCKET')
+                cred = credentials.Certificate("bib-identification-firebase-adminsdk-uphui-70219c093a.json")
+                firebase_admin.initialize_app(cred, {
+                    'projectId': firebase_project_id,
+                    'storageBucket': firebase_storage_bucket
+                })
+
+            self.bucket = storage.bucket()
+            self.db = firestore.client()
+            
+        # Initialize OCR with optimized parameters
         self.ocr = PaddleOCR(
-            use_angle_cls=True,
+            use_angle_cls=False,  # Disable angle detection for speed
             lang='en',
             show_log=False,
-            det_db_thresh=0.2,  # Lowered threshold for better detection
-            det_db_box_thresh=0.2,  # Lowered threshold for better detection
-            det_limit_side_len=1280,  # Increased size limit
-            enable_mkldnn=True,
-            cpu_threads=4,
-            rec_model_dir='ch_PP-OCRv3_rec',  # Use newer model
-            det_model_dir='ch_PP-OCRv3_det'   # Use newer model
+            det_db_thresh=0.15,
+            det_db_box_thresh=0.15,
+            rec_model_dir='ch_PP-OCRv3_rec',
+            det_limit_side_len=1440,  # Reduced from 2880 for speed
+            cpu_threads=4  # Utilize multiple CPU threads
         )
-        self.min_bib = 100
-        self.max_bib = 9999
-        self.preprocess_cache = {}
+        self.number_frequencies = Counter()
+        self.max_workers = 4  # For parallel processing
 
-    def enhance_image(self, image: np.ndarray) -> List[np.ndarray]:
-        """Enhanced image preprocessing pipeline returning multiple processed versions."""
+    def preprocess_image(self, image):
+        """Optimized preprocessing pipeline."""
         try:
-            results = []
             # Convert to grayscale
-            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-            
-            # Version 1: CLAHE with bilateral filter
-            clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8,8))
-            enhanced1 = clahe.apply(gray)
-            denoised1 = cv2.bilateralFilter(enhanced1, 9, 75, 75)
-            thresh1 = cv2.adaptiveThreshold(
-                denoised1, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
-                cv2.THRESH_BINARY, 11, 2
-            )
-            results.append(thresh1)
-            
-            # Version 2: Sharpening with different threshold
-            kernel = np.array([[-1,-1,-1], [-1,9,-1], [-1,-1,-1]])
-            sharpened = cv2.filter2D(gray, -1, kernel)
-            thresh2 = cv2.adaptiveThreshold(
-                sharpened, 255, cv2.ADAPTIVE_THRESH_MEAN_C,
-                cv2.THRESH_BINARY, 15, 5
-            )
-            results.append(thresh2)
-            
-            # Version 3: Original with different preprocessing
-            blurred = cv2.GaussianBlur(gray, (5,5), 0)
-            thresh3 = cv2.threshold(blurred, 0, 255, 
-                cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
-            results.append(thresh3)
-            
-            return results
-            
-        except Exception as e:
-            print(f"Error in enhance_image: {str(e)}")
-            return [image]
+            if len(image.shape) == 3:
+                gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            else:
+                gray = image
 
-    def clean_and_validate_number(self, text: str) -> str:
-        """Clean and validate detected text as a bib number."""
-        try:
-            # Aggressive cleaning
-            text = str(text).strip()
-            text = text.upper()
-            text = text.replace('O', '0').replace('I', '1').replace('l', '1')
-            text = text.replace('B', '8').replace('S', '5').replace('Z', '2')
-            text = re.sub(r'[^0-9]', '', text)  # Remove all non-digits
+            # Selective preprocessing based on image characteristics
+            mean_brightness = np.mean(gray)
+            if mean_brightness < 100 or mean_brightness > 200:
+                # Apply CLAHE only if needed
+                clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8,8))
+                gray = clahe.apply(gray)
+
+            # Faster denoising with smaller window
+            denoised = cv2.medianBlur(gray, 3)
             
-            if not text:
-                return None
-                
-            # Handle potential leading zeros
-            text = text.lstrip('0')
-            if not text:
-                return None
-                
-            # Validate length
-            if len(text) < 3 or len(text) > 4:
-                return None
-                
-            # Validate range
-            num_val = int(text)
-            if num_val < self.min_bib or num_val > self.max_bib:
-                return None
-                
-            return text
+            # Adaptive thresholding with optimized parameters
+            thresh = cv2.adaptiveThreshold(
+                denoised,
+                255,
+                cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                cv2.THRESH_BINARY_INV,
+                21,  # Slightly reduced block size
+                5
+            )
+            
+            return thresh
             
         except Exception as e:
-            print(f"Error in clean_and_validate_number: {str(e)}")
+            logger.error(f"Error in preprocessing: {str(e)}")
+            return image
+
+    def validate_bib_number(self, text, confidence):
+        """Optimized number validation."""
+        try:
+            # Quick initial checks
+            if not text or len(text) < 3:
+                return None
+                
+            text = text.strip()
+            # Simplified regex for speed
+            match = re.search(r'\d{3,5}', text)
+            if not match:
+                return None
+                
+            number = match.group()
+            length = len(number)
+            
+            # Quick validation with simplified thresholds
+            if length in {3, 4, 5} and confidence >= 0.45:
+                return number
+                
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error in number validation: {str(e)}")
             return None
 
-    def process_detection(self, line) -> Tuple[str, float]:
-        """Safely process a single detection line."""
-        try:
-            # Handle different PaddleOCR result formats
-            if isinstance(line, list):
-                if len(line) >= 2 and isinstance(line[1], tuple):
-                    text, confidence = line[1]
-                    return str(text), float(confidence)
-                elif len(line) >= 2:
-                    text = str(line[1])
-                    bbox = line[0] if len(line) > 2 else None
-                    # Calculate confidence based on bounding box if available
-                    confidence = 0.8 if bbox else 0.6
-                    return text, confidence
-            elif isinstance(line, tuple):
-                return str(line[0]), float(line[1]) if len(line) > 1 else 0.6
-                
-            return "", 0.0
-            
-        except Exception as e:
-            print(f"Error in process_detection: {str(e)}")
-            return "", 0.0
+    def _are_numbers_similar(self, num1, num2):
+        """Optimized number similarity check."""
+        str1, str2 = str(num1), str(num2)
+        if abs(len(str1) - len(str2)) > 1:
+            return False
+        return str1 == str2 or str1 in str2 or str2 in str1
 
-    def process_image(self, image: np.ndarray, image_name: str = "") -> Tuple[List[str], Dict[str, float]]:
-        """Process image with improved detection."""
-        try:
-            # Convert to RGB
-            img_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-            
-            # Calculate image hash
-            img_hash = hash(img_rgb.tobytes())
-            
-            # Get preprocessed versions
-            if img_hash in self.preprocess_cache:
-                enhanced_versions = self.preprocess_cache[img_hash]
-            else:
-                enhanced_versions = self.enhance_image(img_rgb)
-                self.preprocess_cache[img_hash] = enhanced_versions
+    def _process_version(self, image_version, valid_detections):
+        """Optimized version processing."""
+        result = self.ocr.ocr(image_version)
+        if not result or not result[0]:
+            return
+
+        for line in result[0]:
+            if not isinstance(line, list) or len(line) < 2:
+                continue
                 
-                if len(self.preprocess_cache) > 100:
-                    self.preprocess_cache.clear()
+            text = ''.join(c for c in line[1][0] if c.isdigit())
+            confidence = line[1][1]
             
-            # Process multiple rotations and versions
-            rotations = [0, 90, 180, 270]  # Added more rotation angles
+            bib_number = self.validate_bib_number(text, confidence)
+            if not bib_number:
+                continue
+
+            # Simplified duplicate checking
+            if bib_number not in valid_detections or confidence > valid_detections[bib_number]:
+                valid_detections[bib_number] = confidence
+
+    def process_single_scale(self, image, scale, valid_detections):
+        """Process image at a single scale."""
+        if scale != 1.0:
+            width = int(image.shape[1] * scale)
+            height = int(image.shape[0] * scale)
+            resized = cv2.resize(image, (width, height), interpolation=cv2.INTER_LINEAR)
+        else:
+            resized = image
+
+        self._process_version(resized, valid_detections)
+
+    def process_image(self, image, image_path):
+        """Optimized parallel image processing."""
+        try:
             valid_detections = {}
             
-            for enhanced_img in enhanced_versions:
-                for angle in rotations:
-                    try:
-                        rotated = rotate(enhanced_img, -angle, reshape=True) if angle != 0 else enhanced_img
-                        result = self.ocr.ocr(rotated)
-                        
-                        if result and isinstance(result, list) and len(result) > 0:
-                            lines = result[0] if isinstance(result[0], list) else result
-                            
-                            for line in lines:
-                                if line is None:
-                                    continue
-                                    
-                                text, confidence = self.process_detection(line)
-                                
-                                if not text:
-                                    continue
-                                    
-                                number = self.clean_and_validate_number(text)
-                                if not number:
-                                    continue
-                                    
-                                # More lenient confidence thresholds
-                                min_confidence = 0.6 if len(number) == 3 else 0.5
-                                if confidence < min_confidence:
-                                    continue
-                                    
-                                # Handle conflicts
-                                has_conflict = False
-                                for existing_num in list(valid_detections.keys()):
-                                    if number in existing_num or existing_num in number:
-                                        if confidence > valid_detections[existing_num]:
-                                            del valid_detections[existing_num]
-                                        else:
-                                            has_conflict = True
-                                            break
-                                            
-                                if not has_conflict:
-                                    valid_detections[number] = confidence
-                                    
-                    except Exception as e:
-                        print(f"Error processing rotation {angle}: {str(e)}")
-                        continue
+            # Calculate ROI once
+            height, width = image.shape[:2]
+            roi_y1, roi_y2 = height//4, 3*height//4
+            roi_x1, roi_x2 = width//4, 3*width//4
             
+            # Process original image within ROI
+            roi_image = image[roi_y1:roi_y2, roi_x1:roi_x2]
+            
+            # Prepare different versions for parallel processing
+            versions = [
+                (roi_image, 1.0),
+                (roi_image, 1.5),  # Reduced number of scales
+                (cv2.convertScaleAbs(roi_image, alpha=1.5, beta=-20), 1.0)  # Simplified contrast adjustment
+            ]
+            
+            # Process versions in parallel
+            with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
+                futures = []
+                for img_version, scale in versions:
+                    futures.append(
+                        executor.submit(self.process_single_scale, img_version, scale, valid_detections)
+                    )
+                
+                # Wait for all processing to complete
+                for future in as_completed(futures):
+                    future.result()  # Get results and handle any exceptions
+
             # Sort by confidence
             detected_numbers = sorted(
                 valid_detections.keys(),
                 key=lambda x: valid_detections[x],
                 reverse=True
             )
-            
-            # Print debug info
-            if not detected_numbers:
-                print(f"No numbers detected in {image_name}")
-            else:
-                print(f"Detected in {image_name}: {detected_numbers} with confidences: {[valid_detections[n] for n in detected_numbers]}")
+
+            if detected_numbers:
+                logger.info(f"Detected in {image_path}: {detected_numbers}")
             
             return detected_numbers, valid_detections
             
         except Exception as e:
-            print(f"Error processing image {image_name}: {str(e)}")
+            logger.error(f"Error processing image {image_path}: {str(e)}")
             return [], {}
+
+    def process_image_batch(self, images: List[Dict]) -> Dict[str, Dict]:
+        """Process multiple images in batch."""
+        results = {}
+        folder_updates = {}
+        
+        # Process images in parallel
+        with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
+            future_to_img = {}
+            
+            for img in images:
+                try:
+                    image_data = img['data'] if isinstance(img['data'], bytes) else base64.b64decode(img['data'])
+                    image = Image.open(io.BytesIO(image_data)).convert('RGB')
+                    img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_BGR2BGR)
+                    
+                    future = executor.submit(
+                        self.process_image,
+                        img_cv,
+                        img['path']
+                    )
+                    future_to_img[future] = img
+                    
+                except Exception as e:
+                    logger.error(f"Error preparing {img['path']}: {str(e)}")
+                    results[img['path']] = {
+                        'numbers': [],
+                        'confidence_scores': {},
+                        'photo_id': img.get('id'),
+                        'error': str(e)
+                    }
+            
+            # Collect results
+            for future in as_completed(future_to_img):
+                img = future_to_img[future]
+                try:
+                    detected_numbers, confidence_scores = future.result()
+                    
+                    # Group updates by folder
+                    folder_name = Path(img['path']).parent.name
+                    if folder_name not in folder_updates:
+                        folder_updates[folder_name] = {
+                            'detections': [],
+                            'count': 0
+                        }
+                    
+                    folder_updates[folder_name]['detections'].append({
+                        'image_path': img['path'],
+                        'photo_id': img.get('id'),
+                        'numbers': detected_numbers,
+                        'confidence_scores': confidence_scores
+                    })
+                    folder_updates[folder_name]['count'] += 1
+                    
+                    results[img['path']] = {
+                        'numbers': detected_numbers,
+                        'confidence_scores': confidence_scores,
+                        'photo_id': img.get('id')
+                    }
+                    
+                except Exception as e:
+                    logger.error(f"Error processing {img['path']}: {str(e)}")
+                    results[img['path']] = {
+                        'numbers': [],
+                        'confidence_scores': {},
+                        'photo_id': img.get('id'),
+                        'error': str(e)
+                    }
+        
+        # Batch update Firestore
+        if hasattr(self, 'db'):
+            self._batch_upload_results(folder_updates)
+        
+        return results
+
+        """Optimized batch upload to Firestore."""
+        try:
+            batch = self.db.batch()
+            count = 0
+            BATCH_SIZE = 500
+            
+            for folder_name, data in folder_updates.items():
+                folder_ref = self.db.collection('picture_metadata').document(folder_name)
+                
+                # Prepare folder document data
+                folder_time = datetime.now().isoformat()
+                folder_exists = folder_ref.get().exists
+                
+                if not folder_exists:
+                    batch.set(folder_ref, {
+                        'folder_name': folder_name,
+                        'created_at': folder_time,
+                        'last_updated': folder_time,
+                        'processed_images': data['count']
+                    })
+                else:
+                    batch.update(folder_ref, {
+                        'last_updated': folder_time,
+                        'processed_images': firestore.Increment(data['count'])
+                    })
+                count += 1
+                
+                # Process detections
+                for detection in data['detections']:
+                    doc_id = detection.get('photo_id') or Path(detection['image_path']).name
+                    doc_ref = folder_ref.collection('images').document(doc_id)
+                    
+                    metadata = {
+                        'image_name': Path(detection['image_path']).name,
+                        'storage_path': detection['image_path'],
+                        'photo_id': detection.get('photo_id'),
+                        'detected_at': folder_time,
+                        'meet_id': folder_name,
+                        'detections': [
+                            {
+                                'bib_number': num,
+                                'confidence': detection['confidence_scores'].get(num, 0)
+                            }
+                            for num in detection['numbers']
+                        ],
+                        'processed': True
+                    }
+                    
+                    batch.set(doc_ref, metadata)
+                    count += 1
+                    
+                    if count >= BATCH_SIZE:
+                        batch.commit()
+                        batch = self.db.batch()
+                        count = 0
+            
+            if count > 0:
+                batch.commit()
+                
+        except Exception as e:
+            logger.error(f"Error in batch upload: {str(e)}", exc_info=True)
+            raise
