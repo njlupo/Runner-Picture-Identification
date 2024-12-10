@@ -15,6 +15,28 @@ import firebase_admin
 from firebase_admin import credentials, storage, firestore
 from small_image_processing import BibNumberDetector as SmallImageDetector
 from large_image_processing import BibNumberDetector as LargeImageDetector
+import argparse
+import json
+import sys
+
+
+
+
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+
+
+
+
+
+
+
 
 class BibDetectionRouter:
     def __init__(self, initialize_firebase=True):
@@ -285,43 +307,90 @@ class BibDetectionRouter:
             self.logger.error(f"Error getting photos: {str(e)}", exc_info=True)
             return {}
 
-def process_new_images(folder_names: Optional[List[str]] = None) -> None:
-    """Process new images with batch optimization."""
-    router = BibDetectionRouter()
+
+
+
+
+
+
+
+# [Keep your existing BibDetectionRouter class as is]
+
+def process_specific_photos(meet_id: str, photo_paths: List[str]) -> Dict:
+    """Process specific photos and return results."""
+    try:
+        logger.info(f"Processing {len(photo_paths)} photos for meet {meet_id}")
+        router = BibDetectionRouter()
+        
+        # Process images in batches
+        batch_size = 50
+        results = {}
+        
+        for i in range(0, len(photo_paths), batch_size):
+            batch_paths = photo_paths[i:i + batch_size]
+            image_batch = []
+            
+            # Download batch
+            for path in batch_paths:
+                try:
+                    logger.info(f"Downloading {path}")
+                    blob = router.bucket.blob(path)
+                    image_batch.append((blob.download_as_bytes(), path))
+                except Exception as e:
+                    logger.error(f"Error downloading {path}: {str(e)}")
+                    continue
+            
+            # Process batch
+            if image_batch:
+                logger.info(f"Processing batch of {len(image_batch)} images")
+                batch_results = router.process_image_batch(image_batch)
+                results.update(batch_results)
+        
+        return {
+            'success': True,
+            'meet_id': meet_id,
+            'results': results
+        }
+        
+    except Exception as e:
+        logger.error(f"Error processing photos: {str(e)}")
+        logger.error(traceback.format_exc())
+        return {
+            'success': False,
+            'error': str(e)
+        }
+
+def main():
+    parser = argparse.ArgumentParser(description='Process bib detection for uploaded images')
+    parser.add_argument('--meet-id', required=False, help='Meeting ID')
+    parser.add_argument('--photos', required=False, help='JSON array of photo paths')
+    
+    args = parser.parse_args()
     
     try:
-        # Get folders if not provided
-        if not folder_names:
-            all_blobs = list(router.bucket.list_blobs())
-            folder_names = list({b.name.split('/')[0] for b in all_blobs if '/' in b.name})
-
-        for folder_name in folder_names:
-            router.logger.info(f"\nProcessing folder: {folder_name}")
+        # If specific photos are provided, process them
+        if args.meet_id and args.photos:
+            logger.info("Starting specific photo processing")
+            photo_paths = json.loads(args.photos)
+            results = process_specific_photos(args.meet_id, photo_paths)
             
-            unprocessed_images = router.list_unprocessed_images(folder_name)
-            if not unprocessed_images:
-                continue
-            
-            # Process in batches
-            batch_size = 50
-            for i in range(0, len(unprocessed_images), batch_size):
-                batch_paths = unprocessed_images[i:i + batch_size]
-                image_batch = []
-                
-                # Download batch
-                for path in batch_paths:
-                    try:
-                        blob = router.bucket.blob(path)
-                        image_batch.append((blob.download_as_bytes(), path))
-                    except Exception as e:
-                        router.logger.error(f"Error downloading {path}: {str(e)}")
-                
-                # Process batch
-                if image_batch:
-                    router.process_image_batch(image_batch)
+            # Ensure we're only printing the JSON output
+            print(json.dumps(results, indent=2))
+            sys.exit(0 if results['success'] else 1)
+        else:
+            # If no specific photos provided, run the original process_new_images function
+            logger.info("Starting general photo processing")
+            process_new_images()
+            sys.exit(0)
             
     except Exception as e:
-        router.logger.error(f"Error in batch processing: {str(e)}", exc_info=True)
+        logger.error(f"Main function error: {str(e)}")
+        logger.error(traceback.format_exc())
+        print(json.dumps({
+            'success': False,
+            'error': str(e)
+        }))
+        sys.exit(1)
 
 if __name__ == '__main__':
-    process_new_images()
+    main()
