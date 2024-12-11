@@ -12,6 +12,7 @@ import DetailsTab from './tabs/DetailsTab';
 import EditPictureDataTab from './tabs/EditPictureData';
 // import BibDetectionTab from './tabs/BibDetectionTab';
 import DetectAfterUploadTab from './tabs/DetectAfterUploadTab';
+import TestTab from './tabs/testtab';
 
 
 const EventDetails = () => {
@@ -173,18 +174,20 @@ const EventDetails = () => {
               >
                 Edit Picture Data
               </TabsTrigger>
-              {/* <TabsTrigger 
-                value="bib-dectection"
+
+
+              <TabsTrigger 
+                value="test_tab"  
                 className="flex-1 sm:flex-none px-8 rounded-xl h-10 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-blue-700 data-[state=active]:text-white transition-all duration-300"
               >
-                Bib Dect
-              </TabsTrigger> */}
+                Test_tab
+              </TabsTrigger>
 
               <TabsTrigger 
                 value="detect-after-upload"
                 className="flex-1 sm:flex-none px-8 rounded-xl h-10 data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-600 data-[state=active]:to-blue-700 data-[state=active]:text-white transition-all duration-300"
               >
-                Detect After Upload"
+                Detect After Upload
               </TabsTrigger>
             </TabsList>
 
@@ -205,11 +208,12 @@ const EventDetails = () => {
               <TabsContent value="edit-picture-data">
                 <EditPictureDataTab eventData={eventData} />
               </TabsContent>
-{/* 
 
-              <TabsContent value="bib-dectection">
-                <BibDetectionTab eventData={eventData} />
-              </TabsContent> */}
+
+             
+              <TabsContent value="test_tab">  
+                <TestTab eventData={eventData} />  
+              </TabsContent>
 
               <TabsContent value="detect-after-upload">
                 <DetectAfterUploadTab eventData={eventData} />

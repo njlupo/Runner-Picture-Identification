@@ -1,7 +1,7 @@
+// PhotoGrid.jsx
 import React, { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import PhotoModal from './PhotoModal';
-import TeamPhotoModal from './TeamPhotoModal';
 
 const PhotoGrid = ({ 
   photos, 
@@ -9,14 +9,13 @@ const PhotoGrid = ({
   athleteName,
   hideNames = false,
   onAthleteSelect,
-  teamName = '' // Add default value
+  teamName = ''
 }) => {
   const [failedImages, setFailedImages] = useState(new Set());
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const photosPerPage = 15;
 
-  // Pagination calculations
   const indexOfLastPhoto = currentPage * photosPerPage;
   const indexOfFirstPhoto = indexOfLastPhoto - photosPerPage;
   const currentPhotos = photos.slice(indexOfFirstPhoto, indexOfLastPhoto);
@@ -96,25 +95,20 @@ const PhotoGrid = ({
         </div>
       )}
 
-      {/* Inside PhotoGrid, update the PhotoModal rendering */}
-{selectedPhoto?.athletes ? (
-  <TeamPhotoModal
-    isOpen={!!selectedPhoto}
-    onClose={() => setSelectedPhoto(null)}
-    photo={selectedPhoto}
-    onAthleteClick={handleAthleteClick}
-    teamName={teamName}
-  />
-) : (
-  <PhotoModal
-    isOpen={!!selectedPhoto}
-    onClose={() => setSelectedPhoto(null)}
-    photo={selectedPhoto}
-    athleteName={athleteName}
-    meetName={meetName}
-    teamName={teamName}
-  />
-)}
+      {/* Updated PhotoModal with athlete information */}
+      <PhotoModal
+        isOpen={!!selectedPhoto}
+        onClose={() => setSelectedPhoto(null)}
+        photo={selectedPhoto}
+        athleteName={athleteName}
+        meetName={meetName}
+        teamName={teamName}
+        onAthleteClick={handleAthleteClick}
+        athletes={selectedPhoto?.athletes || (athleteName ? [{
+          first_name: athleteName.split(' ')[0],
+          last_name: athleteName.split(' ').slice(1).join(' ')
+        }] : [])}
+      />
     </div>
   );
 };

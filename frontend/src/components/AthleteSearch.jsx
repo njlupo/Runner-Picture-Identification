@@ -143,32 +143,32 @@ const SubscriptionDetailsDialog = ({ isOpen, onClose }) => {
 };
 
 
+// Update the MeetSection component in AthleteSearch.jsx
 const MeetSection = ({ meetData, type, onAthleteSelect, teamName = '' }) => {
-  const [meetName, setMeetName] = useState("");
-
-  useEffect(() => {
-    const fetchMeetName = async () => {
-      try {
-        const response = await fetch(`http://localhost:3001/api/meets/${meetData.meet_id}`);
-        if (response.ok) {
-          const data = await response.json();
-          setMeetName(data.name);
-        }
-      } catch (error) {
-        console.error('Error fetching meet name:', error);
-      }
-    };
-
-    if (meetData.meet_id) {
-      fetchMeetName();
-    }
-  }, [meetData.meet_id]);
+  // Extract just the date from the meet ID
+  const formatMeetDate = (meetId) => {
+    if (!meetId) return "";
+    const dateStr = meetId.slice(-8);
+    if (!dateStr || dateStr.length !== 7) return "";
+    
+    const year = dateStr.slice(0, 4);
+    const month = dateStr.slice(4, 6);
+    const day = dateStr.slice(6);
+    
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    
+    const monthName = months[parseInt(month) - 1];
+    return `${monthName} ${parseInt(day)}, ${year}`;
+  };
 
   return (
     <div className="bg-[#0e1117] rounded-xl border border-gray-800/50 overflow-hidden">
       <div className="w-full p-2">
         <h3 className="text-lg font-medium text-gray-200">
-          {formatMeetName(meetData.meet_id, meetName)}
+          {formatMeetDate(meetData.meet_id)}
           <span className="ml-2 text-sm text-gray-400">
             ({meetData.photos?.length || 0} photos)
           </span>
@@ -176,8 +176,14 @@ const MeetSection = ({ meetData, type, onAthleteSelect, teamName = '' }) => {
       </div>
       <div className="p-2 pt-0">
         <PhotoGrid
-          photos={meetData.photos || []}
-          meetName={formatMeetName(meetData.meet_id)}
+          photos={meetData.photos?.map(photo => ({
+            ...photo,
+            athletes: type === 'athlete' ? [{ 
+              first_name: meetData.athleteName.split(' ')[0],
+              last_name: meetData.athleteName.split(' ')[1]
+            }] : photo.athletes
+          })) || []}
+          meetName={formatMeetDate(meetData.meet_id)}
           athleteName={type === 'athlete' ? meetData.athleteName : null}
           onAthleteSelect={onAthleteSelect}
           teamName={teamName}
@@ -186,6 +192,7 @@ const MeetSection = ({ meetData, type, onAthleteSelect, teamName = '' }) => {
     </div>
   );
 };
+
 const SearchForm = ({ type, onSearch, loading }) => {
   const [searchParams, setSearchParams] = useState({
     firstName: '',
