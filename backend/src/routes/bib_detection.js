@@ -7,15 +7,38 @@ import admin from 'firebase-admin';
 import { Storage } from '@google-cloud/storage';
 import fs from 'fs/promises';
 import os from 'os';
-import crypto from 'crypto';
 
 const router = express.Router();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Firebase initialization (assuming it's already initialized in your app)
+// Resolve Python scripts directory path
+const PYTHON_SCRIPTS_DIR = path.join(__dirname, '..', '..', 'bib_detection');
+
+// Firebase initialization
 const bucket = admin.storage().bucket();
 const db = admin.firestore();
+
+// Verify Python scripts exist at startup
+async function verifyPythonScripts() {
+  const requiredScripts = ['image_router.py', 'small_image_processing.py'];
+  for (const script of requiredScripts) {
+    const scriptPath = path.join(PYTHON_SCRIPTS_DIR, script);
+    try {
+      await fs.access(scriptPath);
+      console.log(`Found Python script: ${scriptPath}`);
+    } catch (error) {
+      console.error(`Missing required Python script: ${scriptPath}`);
+      throw new Error(`Required Python script not found: ${script}`);
+    }
+  }
+}
+
+// Verify scripts on module load
+verifyPythonScripts().catch(error => {
+  console.error('Error verifying Python scripts:', error);
+  process.exit(1);
+});
 
 // Generate temporary file path
 async function createTempFile(prefix) {
@@ -26,72 +49,12 @@ async function createTempFile(prefix) {
 // Clean up temporary files
 async function cleanupTemp(filePath) {
   try {
-    await fs.unlink(filePath);
-    await fs.rmdir(path.dirname(filePath));
+    if (filePath) {
+      await fs.unlink(filePath);
+      await fs.rmdir(path.dirname(filePath));
+    }
   } catch (error) {
     console.error('Error cleaning up temp files:', error);
-  }
-}
-
-// Batch upload results to Firestore
-async function batchUploadResults(meetId, results) {
-  const batch = db.batch();
-  let count = 0;
-  const BATCH_SIZE = 500;
-
-  try {
-    // Update meet document
-    const meetRef = db.collection('picture_metadata').doc(meetId);
-    const processedCount = Object.keys(results).length;
-
-    if (!(await meetRef.get()).exists) {
-      batch.set(meetRef, {
-        folder_name: meetId,
-        created_at: new Date().toISOString(),
-        last_updated: new Date().toISOString(),
-        processed_images: processedCount
-      });
-    } else {
-      batch.update(meetRef, {
-        last_updated: new Date().toISOString(),
-        processed_images: admin.firestore.FieldValue.increment(processedCount)
-      });
-    }
-    count++;
-
-    // Process individual results
-    for (const [imagePath, detections] of Object.entries(results)) {
-      const photoId = imagePath.split('/').pop().replace(/\.[^/.]+$/, '');
-      const docRef = meetRef.collection('images').doc(photoId);
-
-      const metadata = {
-        image_name: path.basename(imagePath),
-        storage_path: imagePath,
-        detected_at: new Date().toISOString(),
-        meet_id: meetId,
-        detections: detections.map(num => ({
-          bib_number: num,
-          confidence: 1.0 // Default confidence if not provided
-        })),
-        processed: true
-      };
-
-      batch.set(docRef, metadata);
-      count++;
-
-      if (count >= BATCH_SIZE) {
-        await batch.commit();
-        batch = db.batch();
-        count = 0;
-      }
-    }
-
-    if (count > 0) {
-      await batch.commit();
-    }
-  } catch (error) {
-    console.error('Error in batch upload:', error);
-    throw error;
   }
 }
 
@@ -111,6 +74,96 @@ async function downloadImages(paths) {
   return downloads;
 }
 
+// Enhanced batch upload to Firestore
+async function batchUploadResults(meetId, results) {
+  try {
+    const BATCH_SIZE = 500;
+    const meetRef = db.collection('picture_metadata').doc(meetId);
+    const processedCount = Object.keys(results).length;
+
+    // Update meet metadata first in a separate batch
+    let batch = db.batch();
+    const meetDoc = await meetRef.get();
+    
+    if (!meetDoc.exists) {
+      batch.set(meetRef, {
+        folder_name: meetId,
+        created_at: new Date().toISOString(),
+        last_updated: new Date().toISOString(),
+        processed_images: processedCount,
+        total_detections: 0
+      });
+    } else {
+      batch.update(meetRef, {
+        last_updated: new Date().toISOString(),
+        processed_images: admin.firestore.FieldValue.increment(processedCount)
+      });
+    }
+    await batch.commit();
+
+    // Process individual results in batches
+    const entries = Object.entries(results);
+    for (let i = 0; i < entries.length; i += BATCH_SIZE) {
+      batch = db.batch(); // Create new batch for each chunk
+      
+      const batchEntries = entries.slice(i, i + BATCH_SIZE);
+      for (const [imagePath, result] of batchEntries) {
+        try {
+          const photoId = result.photo_id || imagePath.split('/').pop().replace(/\.[^/.]+$/, '');
+          const docRef = meetRef.collection('images').doc(photoId);
+
+          // Prepare metadata with enhanced error checking
+          const metadata = {
+            image_name: path.basename(imagePath),
+            storage_path: imagePath,
+            detected_at: new Date().toISOString(),
+            meet_id: meetId,
+            detections: Array.isArray(result.numbers) ? result.numbers.map(num => ({
+              bib_number: num,
+              confidence: (result.confidence_scores && result.confidence_scores[num]) || 1.0
+            })) : [],
+            processed: true,
+            error: result.error || null
+          };
+
+          batch.set(docRef, metadata);
+        } catch (error) {
+          console.error(`Error processing result for ${imagePath}:`, error);
+          continue;
+        }
+      }
+
+      // Commit the batch
+      await batch.commit();
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Error in batch upload:', error);
+    throw error;
+  }
+}
+
+// Process python results
+async function processPythonOutput(dataString) {
+  const jsonStart = dataString.indexOf('{');
+  const jsonEnd = dataString.lastIndexOf('}');
+  
+  if (jsonStart === -1 || jsonEnd === -1) {
+    throw new Error('Invalid JSON response from Python');
+  }
+  
+  const jsonString = dataString.substring(jsonStart, jsonEnd + 1);
+  const results = JSON.parse(jsonString);
+  
+  if (!results.success) {
+    throw new Error(results.error || 'Processing failed');
+  }
+  
+  return results;
+}
+
+// Main route handler
 router.post('/api/meet/:id/detect-bibs', async (req, res) => {
   let tempFilePath = null;
   
@@ -119,16 +172,14 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     const meetId = req.params.id;
 
     console.log('Starting bib detection for meet:', meetId);
-    console.log('Photo paths:', photoPaths);
-    console.log('Photo IDs:', photoIds);
-
-    // Input validation
-    if (!photoIds || !Array.isArray(photoIds) || photoIds.length === 0) {
-      return res.status(400).json({ error: 'Invalid photo IDs provided' });
+    
+    // Enhanced input validation
+    if (!photoIds?.length || !photoPaths?.length) {
+      return res.status(400).json({ error: 'Missing required photo paths or IDs' });
     }
 
-    // Filter out null or undefined paths
-    const validPaths = photoPaths?.filter(path => path != null) || [];
+    // Filter out invalid paths
+    const validPaths = photoPaths.filter(path => path != null);
     const validIds = photoIds.filter((_, index) => photoPaths[index] != null);
 
     if (validPaths.length === 0) {
@@ -136,10 +187,10 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     }
 
     if (validPaths.length !== validIds.length) {
-      return res.status(400).json({ error: 'Mismatch between valid photo paths and IDs' });
+      return res.status(400).json({ error: 'Mismatch between paths and IDs' });
     }
 
-    // Download images in batches
+    // Process in batches
     const BATCH_SIZE = 50;
     let allResults = {};
 
@@ -151,104 +202,109 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
       const downloads = await downloadImages(batchPaths);
 
       // Prepare image data
-      const imageData = downloads.map((download, index) => ({
-        data: download.buffer ? download.buffer.toString('base64') : null,
-        path: batchPaths[index],
-        id: batchIds[index]
-      })).filter(item => item.data !== null);
+      const imageData = downloads
+        .map((download, index) => ({
+          data: download.buffer ? download.buffer.toString('base64') : null,
+          path: batchPaths[index],
+          id: batchIds[index]
+        }))
+        .filter(item => item.data !== null);
 
       if (imageData.length === 0) {
-        throw new Error('No valid image data available for processing');
+        console.log('Skipping empty batch');
+        continue;
       }
 
-      // Create temporary file for image data
+      // Create temporary file for current batch
       tempFilePath = await createTempFile('bib-detection-');
       await fs.writeFile(tempFilePath, JSON.stringify(imageData));
 
-      // Process batch with Python
-      const pythonProcess = spawn('python', [
-        path.join(__dirname, '..', '..', 'bib_detection', 'image_router.py'),
-        '--meet-id', meetId,
-        '--data-file', tempFilePath
-      ]);
+      try {
+        // Process with Python
+        const pythonScriptPath = path.join(PYTHON_SCRIPTS_DIR, 'image_router.py');
+        console.log('Executing Python script:', pythonScriptPath);
+        
+        const pythonProcess = spawn('python', [
+          pythonScriptPath,
+          '--meet-id', meetId,
+          '--data-file', tempFilePath
+        ]);
 
-      const result = await new Promise((resolve, reject) => {
-        let dataString = '';
-        let errorString = '';
+        const result = await new Promise((resolve, reject) => {
+          let dataString = '';
+          let errorString = '';
 
-        pythonProcess.stdout.on('data', (data) => {
-          console.log('Python stdout:', data.toString());
-          dataString += data.toString();
+          pythonProcess.stdout.on('data', (data) => {
+            dataString += data.toString();
+            console.log('Python stdout:', data.toString());
+          });
+
+          pythonProcess.stderr.on('data', (data) => {
+            errorString += data.toString();
+            console.error('Python stderr:', data.toString());
+          });
+
+          pythonProcess.on('close', async (code) => {
+            try {
+              await cleanupTemp(tempFilePath);
+              tempFilePath = null;
+
+              if (code !== 0) {
+                return reject(new Error(`Python process error: ${errorString}`));
+              }
+
+              const results = await processPythonOutput(dataString);
+              resolve(results);
+            } catch (error) {
+              reject(error);
+            }
+          });
+
+          pythonProcess.on('error', (error) => {
+            console.error('Python process error:', error);
+            reject(error);
+          });
         });
 
-        pythonProcess.stderr.on('data', (data) => {
-          console.log('Python stderr:', data.toString());
-          errorString += data.toString();
-        });
-
-        pythonProcess.on('close', async (code) => {
-          // Clean up temp file
+        // Upload results to Firestore
+        await batchUploadResults(meetId, result.results);
+        
+        // Merge batch results
+        allResults = { ...allResults, ...result.results };
+        
+      } catch (error) {
+        console.error('Error processing batch:', error);
+        // Continue with next batch instead of failing completely
+        if (tempFilePath) {
           await cleanupTemp(tempFilePath);
           tempFilePath = null;
-
-          console.log('Python process exited with code:', code);
-          
-          if (code !== 0) {
-            reject(new Error(`Python process error: ${errorString}`));
-            return;
-          }
-
-          try {
-            const jsonStart = dataString.indexOf('{');
-            const jsonEnd = dataString.lastIndexOf('}');
-            
-            if (jsonStart === -1 || jsonEnd === -1) {
-              reject(new Error('No valid JSON data found in output'));
-              return;
-            }
-            
-            const jsonString = dataString.substring(jsonStart, jsonEnd + 1);
-            const batchResults = JSON.parse(jsonString);
-            
-            if (!batchResults.success) {
-              reject(new Error(batchResults.error || 'Unknown error in Python processing'));
-              return;
-            }
-
-            // Transform results to match expected format for Firestore
-            const firestoreResults = {};
-            for (const [path, result] of Object.entries(batchResults.results)) {
-              firestoreResults[path] = result.numbers;
-            }
-            
-            // Upload results to Firestore
-            await batchUploadResults(meetId, firestoreResults);
-            
-            resolve(batchResults);
-          } catch (e) {
-            reject(e);
-          }
-        });
-
-        pythonProcess.on('error', reject);
-      });
-
-      // Merge batch results
-      allResults = { ...allResults, ...result.results };
+        }
+      }
     }
 
+    // Check if we processed any results
+    if (Object.keys(allResults).length === 0) {
+      return res.status(500).json({
+        error: 'Processing failed for all images',
+        details: 'No successful results were generated'
+      });
+    }
+
+    // Send response
     res.json({
       success: true,
       meet_id: meetId,
-      results: allResults
+      results: allResults,
+      total_processed: Object.keys(allResults).length
     });
 
   } catch (error) {
     console.error('Route error:', error);
-    // Clean up temp file if it exists
+    
     if (tempFilePath) {
       await cleanupTemp(tempFilePath);
     }
+    
     res.status(500).json({ 
       error: 'Internal server error',
       details: error.message
