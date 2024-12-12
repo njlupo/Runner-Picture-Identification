@@ -4,9 +4,9 @@ import { spawn } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import admin from 'firebase-admin';
-import { Storage } from '@google-cloud/storage';
 import fs from 'fs/promises';
 import os from 'os';
+import { linkPhotosToAthletes } from './photo_athlete_linker.js';
 
 const router = express.Router();
 const __filename = fileURLToPath(import.meta.url);
@@ -58,30 +58,47 @@ async function cleanupTemp(filePath) {
   }
 }
 
-// Download images from Firebase Storage
+// Download images from Firebase Storage with enhanced error handling
 async function downloadImages(paths) {
   const downloads = [];
   for (const path of paths) {
     try {
+      console.log('Downloading image:', path);
       const blob = bucket.file(path);
       const [buffer] = await blob.download();
+      
+      if (!buffer) {
+        console.error(`No buffer received for ${path}`);
+        downloads.push({ 
+          path, 
+          error: 'No data received from storage',
+          buffer: null 
+        });
+        continue;
+      }
+
+      console.log(`Successfully downloaded ${path}, buffer size: ${buffer.length}`);
       downloads.push({ path, buffer });
     } catch (error) {
       console.error(`Error downloading ${path}:`, error);
-      downloads.push({ path, error });
+      downloads.push({ 
+        path, 
+        error: error.message,
+        buffer: null 
+      });
     }
   }
   return downloads;
 }
 
-// Enhanced batch upload to Firestore
+// Process and store detection results
 async function batchUploadResults(meetId, results) {
   try {
     const BATCH_SIZE = 500;
     const meetRef = db.collection('picture_metadata').doc(meetId);
     const processedCount = Object.keys(results).length;
 
-    // Update meet metadata first in a separate batch
+    // Update meet metadata
     let batch = db.batch();
     const meetDoc = await meetRef.get();
     
@@ -101,10 +118,12 @@ async function batchUploadResults(meetId, results) {
     }
     await batch.commit();
 
-    // Process individual results in batches
+    // Process detection results
+    const processedPhotos = [];
     const entries = Object.entries(results);
+    
     for (let i = 0; i < entries.length; i += BATCH_SIZE) {
-      batch = db.batch(); // Create new batch for each chunk
+      batch = db.batch();
       
       const batchEntries = entries.slice(i, i + BATCH_SIZE);
       for (const [imagePath, result] of batchEntries) {
@@ -112,10 +131,10 @@ async function batchUploadResults(meetId, results) {
           const photoId = result.photo_id || imagePath.split('/').pop().replace(/\.[^/.]+$/, '');
           const docRef = meetRef.collection('images').doc(photoId);
 
-          // Prepare metadata with enhanced error checking
           const metadata = {
             image_name: path.basename(imagePath),
             storage_path: imagePath,
+            photo_id: photoId,
             detected_at: new Date().toISOString(),
             meet_id: meetId,
             detections: Array.isArray(result.numbers) ? result.numbers.map(num => ({
@@ -127,17 +146,21 @@ async function batchUploadResults(meetId, results) {
           };
 
           batch.set(docRef, metadata);
+          processedPhotos.push(metadata);
+
         } catch (error) {
           console.error(`Error processing result for ${imagePath}:`, error);
           continue;
         }
       }
 
-      // Commit the batch
       await batch.commit();
     }
 
-    return true;
+    // Link photos to athletes
+    console.log('Linking processed photos to athletes...');
+    return await linkPhotosToAthletes(meetId, processedPhotos);
+
   } catch (error) {
     console.error('Error in batch upload:', error);
     throw error;
@@ -154,13 +177,17 @@ async function processPythonOutput(dataString) {
   }
   
   const jsonString = dataString.substring(jsonStart, jsonEnd + 1);
-  const results = JSON.parse(jsonString);
   
-  if (!results.success) {
-    throw new Error(results.error || 'Processing failed');
+  try {
+    const results = JSON.parse(jsonString);
+    if (!results.success) {
+      throw new Error(results.error || 'Processing failed');
+    }
+    return results;
+  } catch (error) {
+    console.error('Error parsing Python output:', error);
+    throw error;
   }
-  
-  return results;
 }
 
 // Main route handler
@@ -171,14 +198,14 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     const { photoPaths, photoIds } = req.body;
     const meetId = req.params.id;
 
-    console.log('Starting bib detection for meet:', meetId);
+    console.log('Starting bib detection and athlete linking for meet:', meetId);
+    console.log('Number of photos to process:', photoPaths?.length);
     
-    // Enhanced input validation
+    // Input validation
     if (!photoIds?.length || !photoPaths?.length) {
       return res.status(400).json({ error: 'Missing required photo paths or IDs' });
     }
 
-    // Filter out invalid paths
     const validPaths = photoPaths.filter(path => path != null);
     const validIds = photoIds.filter((_, index) => photoPaths[index] != null);
 
@@ -193,44 +220,59 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     // Process in batches
     const BATCH_SIZE = 50;
     let allResults = {};
+    let allLinkingResults = {
+      total_processed: 0,
+      successful_links: 0,
+      failed_links: 0,
+      details: []
+    };
 
     for (let i = 0; i < validPaths.length; i += BATCH_SIZE) {
       const batchPaths = validPaths.slice(i, i + BATCH_SIZE);
       const batchIds = validIds.slice(i, i + BATCH_SIZE);
       
       // Download batch
+      console.log(`Processing batch ${Math.floor(i/BATCH_SIZE) + 1}, size: ${batchPaths.length}`);
       const downloads = await downloadImages(batchPaths);
-
-      // Prepare image data
+      
+      // Process successful downloads only
       const imageData = downloads
-        .map((download, index) => ({
-          data: download.buffer ? download.buffer.toString('base64') : null,
-          path: batchPaths[index],
-          id: batchIds[index]
-        }))
-        .filter(item => item.data !== null);
+        .map((download, index) => {
+          if (!download.buffer) {
+            console.log(`Skipping ${batchPaths[index]} due to missing buffer`);
+            return null;
+          }
+          return {
+            data: download.buffer.toString('base64'),
+            path: batchPaths[index],
+            id: batchIds[index]
+          };
+        })
+        .filter(item => item !== null);
 
       if (imageData.length === 0) {
-        console.log('Skipping empty batch');
+        console.log('Skipping empty batch - no valid images to process');
         continue;
       }
 
-      // Create temporary file for current batch
-      tempFilePath = await createTempFile('bib-detection-');
-      await fs.writeFile(tempFilePath, JSON.stringify(imageData));
+      console.log(`Processing ${imageData.length} valid images`);
 
       try {
+        // Create temp file for Python processing
+        tempFilePath = await createTempFile('bib-detection-');
+        await fs.writeFile(tempFilePath, JSON.stringify(imageData));
+
         // Process with Python
         const pythonScriptPath = path.join(PYTHON_SCRIPTS_DIR, 'image_router.py');
         console.log('Executing Python script:', pythonScriptPath);
         
-        const pythonProcess = spawn('python', [
-          pythonScriptPath,
-          '--meet-id', meetId,
-          '--data-file', tempFilePath
-        ]);
-
         const result = await new Promise((resolve, reject) => {
+          const pythonProcess = spawn('python', [
+            pythonScriptPath,
+            '--meet-id', meetId,
+            '--data-file', tempFilePath
+          ]);
+
           let dataString = '';
           let errorString = '';
 
@@ -266,15 +308,22 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
           });
         });
 
-        // Upload results to Firestore
-        await batchUploadResults(meetId, result.results);
+        if (!result.success) {
+          throw new Error(result.error || 'Python processing failed');
+        }
+
+        // Upload results and link athletes
+        const linkingResults = await batchUploadResults(meetId, result.results);
         
-        // Merge batch results
+        // Merge results
         allResults = { ...allResults, ...result.results };
+        allLinkingResults.total_processed += linkingResults.total_processed;
+        allLinkingResults.successful_links += linkingResults.successful_links;
+        allLinkingResults.failed_links += linkingResults.failed_links;
+        allLinkingResults.details.push(...linkingResults.details);
         
       } catch (error) {
         console.error('Error processing batch:', error);
-        // Continue with next batch instead of failing completely
         if (tempFilePath) {
           await cleanupTemp(tempFilePath);
           tempFilePath = null;
@@ -282,7 +331,7 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
       }
     }
 
-    // Check if we processed any results
+    // Check results
     if (Object.keys(allResults).length === 0) {
       return res.status(500).json({
         error: 'Processing failed for all images',
@@ -294,7 +343,8 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     res.json({
       success: true,
       meet_id: meetId,
-      results: allResults,
+      detection_results: allResults,
+      linking_results: allLinkingResults,
       total_processed: Object.keys(allResults).length
     });
 
