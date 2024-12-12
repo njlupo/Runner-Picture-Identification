@@ -3,6 +3,59 @@ import { db, storage } from '../config/firebase.js';
 
 const router = express.Router();
 
+// Helper function to clean up photo references from athletes
+async function cleanupPhotoFromAthletes(meetId, photoId) {
+  try {
+    console.log(`Cleaning up photo ${photoId} references from meet ${meetId}`);
+    
+    // Get all teams
+    const teamsSnapshot = await db.collection('teams').get();
+    
+    for (const teamDoc of teamsSnapshot.docs) {
+      const teamId = teamDoc.id;
+      const athletesSnapshot = await db.collection('teams')
+        .doc(teamId)
+        .collection('athletes')
+        .get();
+      
+      for (const athleteDoc of athletesSnapshot.docs) {
+        const athleteData = athleteDoc.data();
+        const entries = athleteData.competition_history?.entries || [];
+        let updated = false;
+        
+        // Update entries for this meet
+        const updatedEntries = entries.map(entry => {
+          if (entry.meet_id === meetId) {
+            // Filter out the deleted photo
+            const updatedPhotos = entry.photos.filter(photo => 
+              photo.photo_id !== photoId
+            );
+            
+            if (updatedPhotos.length !== entry.photos.length) {
+              updated = true;
+              return { ...entry, photos: updatedPhotos };
+            }
+          }
+          return entry;
+        })
+        // Remove entries with no photos
+        .filter(entry => entry.photos.length > 0);
+        
+        // Only update if changes were made
+        if (updated) {
+          await athleteDoc.ref.update({
+            'competition_history.entries': updatedEntries,
+            'system_info.last_updated': new Date().toISOString()
+          });
+        }
+      }
+    }
+  } catch (error) {
+    console.error('Error cleaning up photo references:', error);
+    throw error;
+  }
+}
+
 // Get picture metadata for a specific meet
 router.get('/:meetId', async (req, res) => {
   try {
@@ -50,7 +103,6 @@ router.put('/:meetId/:imageId', async (req, res) => {
     console.log('Update data received:', updateData);
     console.log(`Updating metadata for image ${imageId} in meet ${meetId}`);
 
-    // Reference to the specific image document using the image ID
     const imageRef = db.collection('picture_metadata')
       .doc(meetId)
       .collection('images')
@@ -63,18 +115,16 @@ router.put('/:meetId/:imageId', async (req, res) => {
       processed: updateData.processed || false,
       detections: updateData.detections || [],
       detected_at: updateData.detected_at || null,
-      storage_path: updateData.storage_path || null // Preserve storage path
+      storage_path: updateData.storage_path || null
     };
 
     if (!doc.exists) {
-      // If document doesn't exist, create it with all required fields
       await imageRef.set({
         ...baseMetadata,
         created_at: new Date().toISOString(),
         last_updated: new Date().toISOString()
       });
     } else {
-      // If document exists, update only the provided fields
       await imageRef.update({
         ...updateData,
         last_updated: new Date().toISOString()
@@ -122,6 +172,9 @@ router.delete('/:meetId/:imageId', async (req, res) => {
       });
     }
 
+    // First cleanup athlete references
+    await cleanupPhotoFromAthletes(meetId, imageId);
+
     // Delete from Firebase Storage if path provided
     if (storagePath) {
       try {
@@ -147,7 +200,7 @@ router.delete('/:meetId/:imageId', async (req, res) => {
     console.log('Successfully deleted metadata');
 
     res.json({
-      message: 'Successfully deleted photo',
+      message: 'Successfully deleted photo and cleaned up all references',
       id: imageId
     });
 

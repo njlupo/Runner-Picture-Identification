@@ -113,15 +113,28 @@ const AdminPortal = () => {
   };
 
   const handleDeleteMeet = async (e, meetId) => {
-    e.stopPropagation(); // Prevent row click/navigation when clicking delete
+    e.stopPropagation(); // Prevent row click/navigation
     
-    if (!window.confirm('Are you sure you want to delete this meet? This action cannot be undone.')) {
+    const confirmMessage = 'Are you sure you want to delete this meet?\n\n' +
+      'This will:\n' +
+      '- Delete all meet data and photos\n' +
+      '- Remove all references from athlete records\n' +
+      '- This action cannot be undone';
+
+    if (!window.confirm(confirmMessage)) {
       return;
     }
 
     try {
       setDeleteInProgress(meetId);
 
+      // Get meet info for better error messaging
+      const meet = meets.find(m => m.id === meetId);
+      const meetName = meet?.meet_info?.name || 'Unknown meet';
+
+      console.log(`Starting deletion process for meet: ${meetName} (${meetId})`);
+      
+      // Step 1: Delete meet data (this will trigger cleanup of athlete references)
       const response = await fetch(`http://localhost:3001/api/meets/${meetId}`, {
         method: 'DELETE',
       });
@@ -131,11 +144,14 @@ const AdminPortal = () => {
         throw new Error(errorData.error || 'Failed to delete meet');
       }
 
+      // Step 2: Remove from local state
       setMeets(prevMeets => prevMeets.filter(meet => meet.id !== meetId));
+      console.log(`Successfully deleted meet: ${meetName} and cleaned up all references`);
       
     } catch (error) {
       console.error('Error deleting meet:', error);
       alert(`Failed to delete meet: ${error.message}`);
+      // Refresh meets list to ensure UI is in sync
       await fetchMeets();
     } finally {
       setDeleteInProgress(null);
