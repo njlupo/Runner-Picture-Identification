@@ -59,23 +59,26 @@ const EditPictureDataTab = ({ eventData }) => {
 
 
 
+
   const deletePhoto = async (photoIndex) => {
     const photo = photos[photoIndex];
   
-    if (!window.confirm('Are you sure you want to delete this photo? This action cannot be undone.')) {
+    if (!window.confirm('Are you sure you want to delete this photo? This will also remove it from all athlete records.')) {
       return;
     }
   
     try {
       setIsSaving(prev => ({ ...prev, [photoIndex]: true }));
   
-      // Make sure we're using the correct ID and storage path
+      // Make sure we have the correct IDs and paths
       console.log('Deleting photo:', {
         id: photo.id,
+        meetId: eventData.id,
         storagePath: photo.storage_path,
-        meetId: eventData.id
+        metadata: photo.metadata
       });
   
+      // First, delete the photo's metadata and clean up athlete references
       const response = await fetch(
         `http://localhost:3001/api/metadata/${eventData.id}/${photo.id}`,
         {
@@ -84,7 +87,10 @@ const EditPictureDataTab = ({ eventData }) => {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            storagePath: photo.storage_path
+            storagePath: photo.storage_path,
+            photoId: photo.id,  // Include photo ID for athlete cleanup
+            // Include any other metadata needed for cleanup
+            detections: photo.metadata?.detections || []
           })
         }
       );
@@ -94,8 +100,9 @@ const EditPictureDataTab = ({ eventData }) => {
         throw new Error(errorData.error || 'Failed to delete photo');
       }
   
-      // Remove photo from local state
+      // Update local state
       setPhotos(prev => prev.filter((_, idx) => idx !== photoIndex));
+      console.log('Successfully deleted photo and cleaned up references');
   
     } catch (err) {
       console.error('Error deleting photo:', err);
@@ -108,6 +115,9 @@ const EditPictureDataTab = ({ eventData }) => {
       });
     }
   };
+  
+
+  
 
 
 
