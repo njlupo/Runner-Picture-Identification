@@ -4,13 +4,138 @@ import Header from '../components/Header';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Loader, ArrowLeft, Calendar, Users } from 'lucide-react';
+import { Loader, ArrowLeft, Calendar, Users, Trophy } from 'lucide-react';
 import EntriesTab from './tabs/EntriesTab';
 import PhotosTab from './tabs/PhotosTab';
 import DetailsTab from './tabs/DetailsTab';
 import EditPictureDataTab from './tabs/EditPictureData';
 import DetectAfterUploadTab from './tabs/DetectAfterUploadTab';
 import TestTab from './tabs/testtab';
+
+const EventHeader = ({ eventData, onBack }) => {
+  const formatDate = (dateStr) => {
+    if (!dateStr) {
+      console.log('No date string provided');
+      return null;
+    }
+
+    // Log the input for debugging
+    console.log('Formatting date string:', dateStr);
+
+    // Handle different date formats
+    let formattedDate = null;
+
+    try {
+      // Try YYYYMMDD format
+      if (dateStr.length === 8) {
+        const year = dateStr.substring(0, 4);
+        const month = dateStr.substring(4, 6);
+        const day = dateStr.substring(6, 8);
+        
+        const date = new Date(year, parseInt(month) - 1, day);
+        
+        if (!isNaN(date.getTime())) {
+          formattedDate = new Intl.DateTimeFormat('en-US', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric'
+          }).format(date);
+        }
+      }
+      // Try ISO date format
+      else if (dateStr.includes('-')) {
+        const date = new Date(dateStr);
+        if (!isNaN(date.getTime())) {
+          formattedDate = new Intl.DateTimeFormat('en-US', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric'
+          }).format(date);
+        }
+      }
+
+      return formattedDate || dateStr; // Return original string if formatting fails
+    } catch (err) {
+      console.error('Error formatting date:', err);
+      return dateStr; // Return original string on error
+    }
+  };
+
+  // Try all possible date field locations
+  const getDateFromData = (data) => {
+    if (!data) return null;
+    
+    const possibleFields = [
+      data?.meet_info?.date,
+      data?.meet_info?.meet_date,
+      data?.date,
+      data?.meet_date,
+      // Add any other possible date field paths here
+    ];
+
+    // Log all possible date fields for debugging
+    console.log('Possible date fields:', possibleFields);
+
+    return possibleFields.find(field => field) || null;
+  };
+
+  const meetDate = getDateFromData(eventData);
+  const formattedDate = formatDate(meetDate);
+
+  return (
+    <div className="relative h-[300px]">
+      <div 
+        className="absolute inset-0 bg-cover bg-center"
+        style={{ backgroundImage: `url('/images/track.jpg')` }}
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#020619]/95 via-[#020619]/70 to-transparent" />
+      <div className="absolute inset-0 border-b border-black shadow-[0px_0px_6px_1px_rgba(255,255,255,0.3)]" />
+      
+      <div className="relative z-10 h-full max-w-7xl mx-auto px-4 flex flex-col justify-center">
+        <Button
+          variant="ghost"
+          className="w-fit text-white/70 hover:text-white hover:bg-white/10 mb-4 group transition-all"
+          onClick={onBack}
+        >
+          <ArrowLeft className="w-4 h-4 mr-2 transition-transform group-hover:-translate-x-1" />
+          Back to Events
+        </Button>
+        
+        <div className="space-y-6">
+          <div>
+            <div className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors bg-[#B91C1C] text-white mb-2 border-transparent">
+              Track Meet Series
+            </div>
+            <h1 className="text-5xl font-bold text-white font-serif">
+              {eventData?.meet_info?.name || 'Event Details'}
+            </h1>
+          </div>
+          
+          <div className="flex flex-wrap gap-4">
+            {formattedDate && (
+              <div className="flex items-center text-white bg-white/5 backdrop-blur-lg rounded-lg px-4 py-2.5 border border-white/10 shadow-lg">
+                <Calendar className="w-5 h-5 mr-3 text-[#B91C1C]" />
+                <span>{formattedDate}</span>
+              </div>
+            )}
+            
+            <div className="flex items-center text-white bg-white/5 backdrop-blur-lg rounded-lg px-4 py-2.5 border border-white/10 shadow-lg">
+              <Users className="w-5 h-5 mr-3 text-[#B91C1C]" />
+              <span>{eventData?.detailed_stats?.total_athletes || 0} Athletes</span>
+            </div>
+            
+            <div className="flex items-center text-white bg-white/5 backdrop-blur-lg rounded-lg px-4 py-2.5 border border-white/10 shadow-lg">
+              <Trophy className="w-5 h-5 mr-3 text-[#B91C1C]" />
+              <span>{eventData?.detailed_stats?.events_count || 0} Events</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const EventDetails = () => {
   const { id } = useParams();
@@ -27,6 +152,10 @@ const EventDetails = () => {
           throw new Error(`Failed to fetch event data: ${response.statusText}`);
         }
         const data = await response.json();
+        
+        // Log the fetched data for debugging
+        console.log('Fetched event data:', data);
+        
         setEventData(data);
       } catch (err) {
         console.error('Error:', err);
@@ -40,17 +169,6 @@ const EventDetails = () => {
       fetchEventData();
     }
   }, [id]);
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return 'N/A';
-    if (dateStr.length === 8) {
-      const year = dateStr.substring(0, 4);
-      const month = dateStr.substring(4, 6);
-      const day = dateStr.substring(6, 8);
-      return `${month}/${day}/${year}`;
-    }
-    return dateStr;
-  };
 
   if (isLoading) {
     return (
@@ -92,42 +210,10 @@ const EventDetails = () => {
       <Header />
       
       <div className="relative">
-        <div className="relative h-[300px]">
-          <div 
-            className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: `url('/images/track.jpg')` }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#020619]/95 via-[#020619]/70 to-transparent" />
-          <div className="absolute inset-0 border-b border-black shadow-[0px_0px_6px_1px_rgba(255,255,255,0.3)]" />
-          
-          <div className="relative z-10 h-full max-w-7xl mx-auto px-4 flex flex-col justify-center">
-            <div className="flex items-center gap-4 mb-4">
-              <Button
-                variant="ghost"
-                className="text-white/70 hover:text-white hover:bg-white/5"
-                onClick={() => navigate('/admin')}
-              >
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to Events
-              </Button>
-            </div>
-            
-            <h1 className="text-5xl font-bold text-white mb-6">
-              {eventData?.meet_info?.name || 'Event Details'}
-            </h1>
-            
-            <div className="flex gap-4">
-              <div className="flex items-center text-white/70 bg-white/5 rounded-lg px-4 py-2 border border-white/10">
-                <Calendar className="w-5 h-5 mr-2 text-[#B91C1C]" />
-                {formatDate(eventData?.meet_info?.meet_date)}
-              </div>
-              <div className="flex items-center text-white/70 bg-white/5 rounded-lg px-4 py-2 border border-white/10">
-                <Users className="w-5 h-5 mr-2 text-[#B91C1C]" />
-                {eventData?.detailed_stats?.total_athletes || 0} Athletes
-              </div>
-            </div>
-          </div>
-        </div>
+        <EventHeader 
+          eventData={eventData} 
+          onBack={() => navigate('/admin')} 
+        />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 py-12">
