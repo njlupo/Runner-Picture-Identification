@@ -718,18 +718,6 @@ const saveNewBib = async (photoIndex) => {
           </CardContent>
         </Card>
 
-        <div className="text-sm text-gray-500">
-          Debug Info:
-          <pre className="mt-2 p-4 bg-gray-800/50 rounded-lg overflow-auto font-mono text-xs">
-            {JSON.stringify({
-              eventId: eventData?.id,
-              photoCount: photos.length,
-              photosWithMetadata: photos.filter(p => p.metadata).length,
-              currentlyEditing: Object.keys(editingState).length > 0 ? editingState : 'none',
-              currentlyAddingBib: Object.keys(addingBib).length > 0 ? addingBib : 'none'
-            }, null, 2)}
-          </pre>
-        </div>
       </div>
     );
   };
