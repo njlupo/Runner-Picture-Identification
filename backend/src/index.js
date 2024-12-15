@@ -5,7 +5,8 @@ import athletesRouter from './routes/athletes.js';
 import meetsRouter from './routes/meets.js';
 import singleMeetRouter from './routes/single_meet_data.js';
 import editPictureDataRouter from './routes/edit_picture_data.js';
-import bibDetectionRouter from './routes/bib_detection.js';  // Add this line
+import bibDetectionRouter from './routes/bib_detection.js';
+import { photoLinkerRouter } from './routes/photo_athlete_linker.js';
 
 // Load environment variables
 dotenv.config();
@@ -31,7 +32,8 @@ app.use('/api/athletes', athletesRouter);
 app.use('/api/meets', meetsRouter);
 app.use('/api/meet', singleMeetRouter);
 app.use('/api/metadata', editPictureDataRouter);
-app.use('/', bibDetectionRouter);  // Add this line
+app.use('/api', photoLinkerRouter);
+app.use('/', bibDetectionRouter);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
