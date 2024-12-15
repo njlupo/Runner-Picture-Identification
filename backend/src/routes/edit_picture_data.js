@@ -3,6 +3,73 @@ import { db, storage } from '../config/firebase.js';
 
 const router = express.Router();
 
+async function cleanupPhotoFromAthletes(meetId, photoId) {
+  try {
+    console.log(`\nCleaning up photo ${photoId} references from meet ${meetId}`);
+    let athletesUpdated = 0;
+
+    // Get all teams - use known team IDs
+    const knownTeams = ['team_one']; // Add other team IDs as needed
+    console.log(`Processing ${knownTeams.length} teams`);
+
+    for (const teamId of knownTeams) {
+      console.log(`\nProcessing team: ${teamId}`);
+      
+      // Get athletes in the team
+      const athletesSnapshot = await db.collection('teams')
+        .doc(teamId)
+        .collection('athletes')
+        .get();
+
+      console.log(`Found ${athletesSnapshot.size} athletes in team ${teamId}`);
+
+      for (const athleteDoc of athletesSnapshot.docs) {
+        const athleteData = athleteDoc.data();
+        const entries = athleteData.competition_history?.entries || [];
+        let updated = false;
+
+        // Find any entries for this meet
+        const updatedEntries = entries.map(entry => {
+          if (entry.meet_id === meetId) {
+            // Filter out the deleted photo
+            const updatedPhotos = entry.photos.filter(photo => 
+              photo.photo_id !== photoId
+            );
+
+            // Check if we removed any photos
+            if (updatedPhotos.length !== entry.photos.length) {
+              updated = true;
+              // If no photos left, return null to filter out the entry
+              return updatedPhotos.length > 0 ? { ...entry, photos: updatedPhotos } : null;
+            }
+          }
+          return entry;
+        }).filter(entry => entry !== null); // Remove any null entries
+
+        // Only update if changes were made
+        if (updated) {
+          console.log(`Updating athlete: ${athleteDoc.id}`);
+          await athleteDoc.ref.update({
+            'competition_history.entries': updatedEntries,
+            'system_info.last_updated': new Date().toISOString(),
+            // Clear last_processed_meet if this was the last photo from that meet
+            ...(updatedEntries.every(entry => entry.meet_id !== meetId) ? {
+              'system_info.last_processed_meet': ''
+            } : {})
+          });
+          athletesUpdated++;
+          console.log(`Successfully updated athlete ${athleteDoc.id}`);
+        }
+      }
+    }
+
+    console.log(`\nCompleted athlete cleanup. Updated ${athletesUpdated} athletes.`);
+  } catch (error) {
+    console.error('\nError cleaning up photo references:', error);
+    throw error;
+  }
+}
+
 // Get picture metadata for a specific meet
 router.get('/:meetId', async (req, res) => {
   try {
@@ -50,7 +117,6 @@ router.put('/:meetId/:imageId', async (req, res) => {
     console.log('Update data received:', updateData);
     console.log(`Updating metadata for image ${imageId} in meet ${meetId}`);
 
-    // Reference to the specific image document using the image ID
     const imageRef = db.collection('picture_metadata')
       .doc(meetId)
       .collection('images')
@@ -63,18 +129,16 @@ router.put('/:meetId/:imageId', async (req, res) => {
       processed: updateData.processed || false,
       detections: updateData.detections || [],
       detected_at: updateData.detected_at || null,
-      storage_path: updateData.storage_path || null // Preserve storage path
+      storage_path: updateData.storage_path || null
     };
 
     if (!doc.exists) {
-      // If document doesn't exist, create it with all required fields
       await imageRef.set({
         ...baseMetadata,
         created_at: new Date().toISOString(),
         last_updated: new Date().toISOString()
       });
     } else {
-      // If document exists, update only the provided fields
       await imageRef.update({
         ...updateData,
         last_updated: new Date().toISOString()
@@ -97,18 +161,21 @@ router.put('/:meetId/:imageId', async (req, res) => {
 });
 
 // Delete picture and its metadata
+
 router.delete('/:meetId/:imageId', async (req, res) => {
   try {
     const { meetId, imageId } = req.params;
-    const { storagePath } = req.body;
+    const { storagePath, photoId, detections } = req.body;
 
     console.log('Delete request received:', {
       meetId,
       imageId,
-      storagePath
+      storagePath,
+      photoId,
+      detections
     });
 
-    // First check if the document exists
+    // Check if the document exists
     const imageRef = db.collection('picture_metadata')
       .doc(meetId)
       .collection('images')
@@ -122,32 +189,34 @@ router.delete('/:meetId/:imageId', async (req, res) => {
       });
     }
 
-    // Delete from Firebase Storage if path provided
+    // Cleanup athlete references first
+    console.log('Starting athlete reference cleanup');
+    await cleanupPhotoFromAthletes(meetId, imageId);
+
+    // After athlete cleanup is done, delete from storage if path provided
     if (storagePath) {
       try {
         const bucket = storage.bucket('bib-identification.appspot.com');
-        // Clean the storage path - remove bucket name if present
+        // Clean the storage path
         const cleanPath = storagePath.replace(/^bib-identification.appspot.com\/?/, '');
         console.log('Attempting to delete file:', cleanPath);
         
         await bucket.file(cleanPath).delete().catch(error => {
-          // Log the error but don't fail the whole operation
           console.warn('Storage deletion warning:', error.message);
         });
         
         console.log('Successfully deleted from storage:', cleanPath);
       } catch (storageError) {
         console.error('Error in storage deletion:', storageError);
-        // Don't throw the error, continue with metadata deletion
       }
     }
 
-    // Delete metadata from Firestore
+    // Finally delete metadata from Firestore
     await imageRef.delete();
     console.log('Successfully deleted metadata');
 
     res.json({
-      message: 'Successfully deleted photo',
+      message: 'Successfully deleted photo and cleaned up all references',
       id: imageId
     });
 

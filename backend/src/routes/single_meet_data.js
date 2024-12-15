@@ -28,87 +28,31 @@ const generateSignedUrl = async (storagePath) => {
   }
 };
 
-// Get single meet data
+// In single_meet_data.js
+
 router.get('/:meetId', async (req, res) => {
   try {
-    const { meetId } = req.params;
+    const meetId = decodeURIComponent(req.params.meetId);
     console.log('Fetching meet data for ID:', meetId);
 
     // Get main meet document
     const meetDoc = await db.collection('meet_data_collection').doc(meetId).get();
+    
     if (!meetDoc.exists) {
       console.log('Meet document not found');
-      return res.status(404).json({ error: 'Meet not found' });
+      return res.status(404).json({ 
+        error: 'Meet not found',
+        details: `No meet found with ID: ${meetId}`
+      });
     }
 
     const meetData = meetDoc.data();
     console.log('Base meet data:', meetData);
 
-    // Get entries subcollection
-    console.log('Fetching entries...');
-    const entriesPath = `meet_data_collection/${meetId}/entries`;
-    console.log('Entries path:', entriesPath);
-    
-    const entriesRef = await db.collection(entriesPath).get();
-
-    const entries = [];
-    entriesRef.forEach(doc => {
-      const [athlete_id, event_number] = doc.id.split('_');
-      entries.push({
-        id: doc.id,
-        athlete_id,
-        event_number,
-        ...doc.data()
-      });
-    });
-
-    // Calculate stats and prepare response
-    let stats = {
-      total_athletes: 0,
-      total_entries: 0,
-      events_count: 0,
-      divisions_count: 0,
-      entries_by_event: {},
-      entries_by_division: {}
-    };
-
-    if (entries.length > 0) {
-      const uniqueAthletes = new Set(entries.map(entry => entry.athlete_id));
-      const uniqueEvents = new Set(entries.map(entry => entry.event));
-      const uniqueDivisions = new Set(entries.map(entry => entry.division));
-
-      stats = {
-        total_athletes: uniqueAthletes.size,
-        total_entries: entries.length,
-        events_count: uniqueEvents.size,
-        divisions_count: uniqueDivisions.size,
-        entries_by_event: entries.reduce((acc, entry) => {
-          if (entry.event) {
-            acc[entry.event] = (acc[entry.event] || 0) + 1;
-          }
-          return acc;
-        }, {}),
-        entries_by_division: entries.reduce((acc, entry) => {
-          if (entry.division) {
-            acc[entry.division] = (acc[entry.division] || 0) + 1;
-          }
-          return acc;
-        }, {})
-      };
-    }
-
-    // Process storage URLs if present
-    if (meetData.storage?.source_file && meetData.storage?.folder_path) {
-      const storagePath = `${meetData.storage.folder_path}/${meetData.storage.source_file}`;
-      meetData.storage.source_file_url = await generateSignedUrl(storagePath);
-    }
-
     const response = {
       id: meetDoc.id,
       meet_info: meetData.meet_info || {},
-      storage: meetData.storage || {},
-      entries,
-      detailed_stats: stats
+      storage: meetData.storage || {}
     };
 
     res.json(response);
@@ -121,7 +65,7 @@ router.get('/:meetId', async (req, res) => {
   }
 });
 
-// Get meet photos - Modified to use picture_metadata collection
+// Get meet photos
 router.get('/:meetId/photos', async (req, res) => {
   try {
     const { meetId } = req.params;
@@ -183,7 +127,7 @@ router.get('/:meetId/photos', async (req, res) => {
   }
 });
 
-// Upload photos - Modified to use picture_metadata collection
+// Upload photos
 router.post('/:meetId/photos', upload.array('photos'), async (req, res) => {
   try {
     const { meetId } = req.params;
@@ -297,6 +241,84 @@ router.post('/:meetId/photos', upload.array('photos'), async (req, res) => {
     console.error('Error uploading photos:', error);
     res.status(500).json({
       error: 'Failed to upload photos',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+});
+// Add this to single_meet_data.js
+router.get('/:meetId/csv', async (req, res) => {
+  try {
+    const { meetId } = req.params;
+    
+    // Get meet document
+    const meetDoc = await db.collection('meet_data_collection').doc(meetId).get();
+    if (!meetDoc.exists) {
+      return res.status(404).json({ error: 'Meet not found' });
+    }
+
+    const meetData = meetDoc.data();
+    if (!meetData.storage?.source_file || !meetData.storage?.folder_path) {
+      return res.status(400).json({ error: 'No CSV file configured for this meet' });
+    }
+
+    // Get the bucket and file reference
+    const bucket = storage.bucket(BUCKET_NAME);
+    const storagePath = `${meetData.storage.folder_path}/${meetData.storage.source_file}`
+      .replace(`${BUCKET_NAME}/`, '');
+    
+    const file = bucket.file(storagePath);
+    
+    // Set response headers
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="${meetData.storage.source_file}"`);
+
+    // Stream the file directly to the response
+    const stream = file.createReadStream();
+    stream.pipe(res);
+
+    stream.on('error', (error) => {
+      console.error('Error streaming CSV:', error);
+      // Only send error if headers haven't been sent
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Error streaming CSV file' });
+      }
+    });
+
+  } catch (error) {
+    console.error('Error fetching CSV:', error);
+    res.status(500).json({ 
+      error: 'Failed to fetch CSV',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined 
+    });
+  }
+});
+// Add route to refresh CSV URL if needed
+router.post('/:meetId/refresh-csv-url', async (req, res) => {
+  try {
+    const { meetId } = req.params;
+    
+    const meetDoc = await db.collection('meet_data_collection').doc(meetId).get();
+    if (!meetDoc.exists) {
+      return res.status(404).json({ error: 'Meet not found' });
+    }
+
+    const meetData = meetDoc.data();
+    if (!meetData.storage?.source_file || !meetData.storage?.folder_path) {
+      return res.status(400).json({ error: 'No CSV file configured for this meet' });
+    }
+
+    const storagePath = `${meetData.storage.folder_path}/${meetData.storage.source_file}`;
+    const newUrl = await generateSignedUrl(storagePath);
+
+    if (!newUrl) {
+      return res.status(500).json({ error: 'Failed to generate new signed URL' });
+    }
+
+    res.json({ url: newUrl });
+  } catch (error) {
+    console.error('Error refreshing CSV URL:', error);
+    res.status(500).json({
+      error: 'Failed to refresh CSV URL',
       details: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }

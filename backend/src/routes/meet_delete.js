@@ -3,100 +3,179 @@ import { db, storage } from '../config/firebase.js';
 
 const router = express.Router();
 
-const deleteStorageFolder = async (folderPath) => {
-    try {
-      console.log(`Attempting to delete storage folder: ${folderPath}`);
+async function cleanupMeetFromAthletes(meetId) {
+  try {
+    console.log(`\nStarting cleanup of meet ${meetId} references from all athletes`);
+    let athletesUpdated = 0;
+    
+    // Get all teams using the correct collection path
+    const teamsRef = db.collection('teams');
+    console.log('Teams collection path:', teamsRef.path);
+    
+    // List specific teams we know exist
+    const knownTeams = ['team_one']; // Add other team IDs as needed
+    
+    for (const teamId of knownTeams) {
+      console.log(`\nProcessing team: ${teamId}`);
+      const teamRef = teamsRef.doc(teamId);
       
-      // Use the known bucket name
-      const bucketName = 'bib-identification.appspot.com';
+      // Get all athletes in the team
+      const athletesRef = teamRef.collection('athletes');
+      console.log('Athletes collection path:', athletesRef.path);
       
-      // Get the folder path without the bucket name
-      const prefix = folderPath.replace(`${bucketName}/`, '');
-      
-      // Get reference to the bucket directly
-      const bucket = storage.bucket(bucketName);
-      
-      // List all files in the folder
-      console.log(`Looking for files with prefix: ${prefix}`);
-      const [files] = await bucket.getFiles({ prefix });
-      
-      if (files.length === 0) {
-        console.log('No files found in storage folder');
-        return;
+      let athletesSnapshot;
+      try {
+        athletesSnapshot = await athletesRef.get();
+        console.log(`Number of athletes found: ${athletesSnapshot.size}`);
+      } catch (athletesError) {
+        console.error(`Error fetching athletes for team ${teamId}:`, athletesError);
+        continue;
       }
       
-      // Delete each file in the folder
-      console.log(`Found ${files.length} files to delete`);
-      const deletePromises = files.map(file => {
-        console.log(`Deleting file: ${file.name}`);
-        return file.delete();
-      });
+      if (!athletesSnapshot || athletesSnapshot.empty) {
+        console.log(`No athletes found for team ${teamId}`);
+        continue;
+      }
       
-      await Promise.all(deletePromises);
-      console.log(`Successfully deleted all files in ${folderPath}`);
-    } catch (error) {
-      console.error(`Error deleting storage folder ${folderPath}:`, error);
-      throw error;
+      for (const athleteDoc of athletesSnapshot.docs) {
+        const athleteData = athleteDoc.data();
+        const entries = athleteData.competition_history?.entries || [];
+        
+        console.log(`Processing athlete: ${athleteDoc.id}`);
+        console.log(`Number of entries found: ${entries.length}`);
+        
+        // Find any entries for this meet
+        const meetEntries = entries.filter(entry => entry.meet_id === meetId);
+        console.log(`Found ${meetEntries.length} entries for meet ${meetId}`);
+        
+        if (meetEntries.length > 0) {
+          console.log(`Cleaning up meet data for athlete: ${athleteDoc.id}`);
+          
+          // Remove all entries for this meet
+          const updatedEntries = entries.filter(entry => entry.meet_id !== meetId);
+          
+          // Prepare update object
+          const updateData = {
+            'competition_history.entries': updatedEntries,
+            'system_info.last_updated': new Date().toISOString()
+          };
+          
+          // Clear last_processed_meet if it matches the deleted meet
+          if (athleteData.system_info?.last_processed_meet === meetId) {
+            updateData['system_info.last_processed_meet'] = '';
+          }
+          
+          try {
+            // Update the athlete document
+            await athleteDoc.ref.update(updateData);
+            athletesUpdated++;
+            console.log(`Successfully updated athlete ${athleteDoc.id}`);
+          } catch (updateError) {
+            console.error(`Error updating athlete ${athleteDoc.id}:`, updateError);
+          }
+        }
+      }
     }
-};
-
-const deletePictureMetadata = async (meetId) => {
-  try {
-    console.log(`Deleting picture metadata for meet ID: ${meetId}`);
     
-    // Get the images subcollection
+    console.log(`\nCompleted athlete cleanup. Updated ${athletesUpdated} athletes.`);
+  } catch (error) {
+    console.error('\nError cleaning up meet references from athletes:', error);
+    throw error;
+  }
+}
+async function deleteStorageFolder(folderPath) {
+  try {
+    console.log(`\nAttempting to delete storage folder: ${folderPath}`);
+    
+    const bucketName = 'bib-identification.appspot.com';
+    // Clean the storage path - remove bucket name if present
+    const prefix = folderPath.replace(`${bucketName}/`, '');
+    const bucket = storage.bucket(bucketName);
+    
+    const [files] = await bucket.getFiles({ prefix });
+    
+    if (files.length === 0) {
+      console.log('No files found in storage folder');
+      return;
+    }
+    
+    console.log(`Found ${files.length} files to delete`);
+    
+    const deletePromises = files.map(file => {
+      console.log(`Deleting file: ${file.name}`);
+      return file.delete();
+    });
+    
+    await Promise.all(deletePromises);
+    console.log(`Successfully deleted all ${files.length} files from ${folderPath}`);
+  } catch (error) {
+    console.error(`\nError deleting storage folder ${folderPath}:`, error);
+    throw error;
+  }
+}
+
+async function deletePictureMetadata(meetId, transaction) {
+  try {
+    console.log(`\nDeleting picture metadata for meet ID: ${meetId}`);
+    
     const imagesRef = db.collection('picture_metadata')
       .doc(meetId)
       .collection('images');
     
     const imagesSnapshot = await imagesRef.get();
     
-    if (imagesSnapshot.empty) {
-      console.log('No picture metadata found');
-      // Still attempt to delete the main document even if no images found
-      await db.collection('picture_metadata').doc(meetId).delete();
-      return;
-    }
-
-    // Delete all images documents in batches
-    const batch = db.batch();
-    let count = 0;
-    let batchCount = 0;
-
-    for (const doc of imagesSnapshot.docs) {
-      batch.delete(doc.ref);
-      count++;
-
-      // Firestore batches are limited to 500 operations
-      if (count === 500) {
-        console.log(`Committing batch ${++batchCount} of picture metadata deletions...`);
-        await batch.commit();
-        batch = db.batch(); // Create new batch
-        count = 0;
+    if (!imagesSnapshot.empty) {
+      console.log(`Found ${imagesSnapshot.size} images to delete`);
+      
+      // Delete all image documents
+      for (const doc of imagesSnapshot.docs) {
+        transaction.delete(doc.ref);
       }
+      
+      // Delete the main picture_metadata document
+      transaction.delete(db.collection('picture_metadata').doc(meetId));
+      
+      console.log('Successfully queued picture metadata deletion');
+    } else {
+      console.log('No picture metadata found to delete');
     }
-
-    // Commit any remaining deletions
-    if (count > 0) {
-      console.log('Committing final batch of picture metadata deletions...');
-      await batch.commit();
-    }
-
-    // Delete the main picture_metadata document
-    await db.collection('picture_metadata').doc(meetId).delete();
-    
-    console.log('Successfully deleted all picture metadata');
   } catch (error) {
-    console.error('Error deleting picture metadata:', error);
+    console.error('\nError deleting picture metadata:', error);
     throw error;
   }
-};
+}
 
-const deleteMeet = async (meetId) => {
+async function deleteEntriesCollection(meetRef, transaction) {
   try {
-    console.log(`\nStarting deletion process for meet ID: ${meetId}`);
+    console.log('\nDeleting entries collection');
     
-    // 1. Get meet data to access storage folder path
+    const entriesRef = meetRef.collection('entries');
+    const entriesSnapshot = await entriesRef.get();
+    
+    if (!entriesSnapshot.empty) {
+      console.log(`Found ${entriesSnapshot.size} entries to delete`);
+      
+      entriesSnapshot.docs.forEach(doc => {
+        transaction.delete(doc.ref);
+      });
+      
+      console.log('Successfully queued entries deletion');
+    } else {
+      console.log('No entries found to delete');
+    }
+  } catch (error) {
+    console.error('\nError deleting entries collection:', error);
+    throw error;
+  }
+}
+
+async function deleteMeet(meetId) {
+  try {
+    console.log(`\n========================================`);
+    console.log(`Starting deletion process for meet ID: ${meetId}`);
+    console.log(`========================================\n`);
+    
+    // Get meet data
     const meetRef = db.collection('meet_data_collection').doc(meetId);
     const meetDoc = await meetRef.get();
     
@@ -105,204 +184,83 @@ const deleteMeet = async (meetId) => {
     }
 
     const meetData = meetDoc.data();
-    console.log('Retrieved meet data:', {
-      name: meetData.meet_info?.name,
-      date: meetData.meet_info?.date,
-      storage: meetData.storage?.folder_path
-    });
-
+    const meetName = meetData.meet_info?.name || 'Unnamed meet';
     const storageFolder = meetData.storage?.folder_path;
 
-    // 2. Delete picture metadata (including all image documents)
-    console.log('Deleting picture metadata...');
-    await deletePictureMetadata(meetId);
+    console.log(`Deleting meet: ${meetName} (${meetId})`);
 
-    // 3. Delete all entries subcollection documents
-    console.log('Deleting entries subcollection...');
-    const entriesRef = meetRef.collection('entries');
-    const entriesSnapshot = await entriesRef.get();
-    
-    const batch = db.batch();
-    let deletedEntries = 0;
-    entriesSnapshot.docs.forEach(doc => {
-      batch.delete(doc.ref);
-      deletedEntries++;
+    // 1. First clean up all athlete references to this meet
+    // This needs to be done outside the transaction due to the number of operations
+    await cleanupMeetFromAthletes(meetId);
+
+    // 2. Wrap Firestore deletions in a transaction
+    await db.runTransaction(async (transaction) => {
+      console.log('\nStarting Firestore deletion transaction');
+      
+      // Delete picture metadata
+      await deletePictureMetadata(meetId, transaction);
+      
+      // Delete entries subcollection
+      await deleteEntriesCollection(meetRef, transaction);
+      
+      // Delete main meet document
+      transaction.delete(meetRef);
+      
+      console.log('\nTransaction operations queued successfully');
     });
-    
-    console.log(`Found ${deletedEntries} entries to delete`);
-    
-    // 4. Delete the main meet document
-    console.log('Adding main meet document to deletion batch...');
-    batch.delete(meetRef);
-    
-    // 5. Commit the batch
-    console.log('Committing Firestore deletion batch...');
-    await batch.commit();
-    console.log('Successfully deleted Firestore documents');
-    
-    // 6. Delete storage files if folder path exists
+
+    // 3. Delete storage files after Firestore transaction completes
     if (storageFolder) {
       await deleteStorageFolder(storageFolder);
-    } else {
-      console.log('No storage folder found for this meet');
     }
 
-    console.log(`\nSuccessfully completed deletion of meet ${meetId}`);
+    console.log(`\n========================================`);
+    console.log(`Successfully completed deletion of meet: ${meetName} (${meetId})`);
+    console.log(`========================================\n`);
+    
     return true;
   } catch (error) {
-    console.error('\nError during meet deletion:', error);
+    console.error('\n========================================');
+    console.error('Error during meet deletion:', error);
+    console.error('========================================\n');
     throw error;
   }
-};
-
-const getMeets = async (req, res) => {
-  try {
-    console.log('Fetching meets from Firestore...');
-    const meetsRef = db.collection('meet_data_collection');
-    
-    const snapshot = await Promise.race([
-      meetsRef.get(),
-      new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Firestore query timeout')), 10000)
-      )
-    ]);
-    
-    if (!snapshot) {
-      throw new Error('No snapshot returned from Firestore');
-    }
-    
-    console.log(`Firestore query complete. Found ${snapshot.size} meets.`);
-    
-    if (snapshot.empty) {
-      console.log('No meets found in the database.');
-      return [];
-    }
-
-    const meets = [];
-    for (const doc of snapshot.docs) {
-      const meetData = doc.data();
-      console.log('\nMeet details:');
-      console.log(`ID: ${doc.id}`);
-      console.log(`Name: ${meetData.meet_info?.name || 'Unknown'}`);
-      console.log(`Date: ${meetData.meet_info?.date || 'Unknown'}`);
-      console.log(`Athletes: ${meetData.stats?.total_athletes || 0}`);
-      console.log(`Storage: ${meetData.storage?.folder_path || 'None'}`);
-      console.log('---');
-
-      meets.push({
-        id: doc.id,
-        ...meetData
-      });
-    }
-
-    if (res) {
-      res.json(meets);
-    }
-    
-    return meets;
-  } catch (error) {
-    console.error('Error fetching meets:', error);
-    console.error('Error details:', error.stack);
-    
-    if (error.code) {
-      console.error('Firebase error code:', error.code);
-    }
-    
-    if (res) {
-      res.status(500).json({ 
-        error: 'Internal server error', 
-        details: process.env.NODE_ENV === 'development' ? error.message : undefined 
-      });
-    }
-    throw error;
-  }
-};
-
-// CLI functionality
-const handleCLI = async () => {
-  const command = process.argv[2];
-
-  try {
-    console.log('Starting CLI operation...');
-    console.log('Command:', command);
-    
-    if (!db) {
-      throw new Error('Firebase database connection not initialized');
-    }
-    
-    switch (command) {
-      case 'list': {
-        console.log('Executing list command...');
-        const meets = await getMeets();
-        
-        if (meets.length === 0) {
-          console.log('\nNo meets found in the database.');
-        } else {
-          console.log('\nMeets found:', meets.length);
-          meets.forEach(meet => {
-            console.log(`\nMeet: ${meet.meet_info?.name || 'Unknown'}`);
-            console.log(`ID: ${meet.id}`);
-            console.log(`Date: ${meet.meet_info?.date || 'Unknown'}`);
-            console.log('---');
-          });
-        }
-        break;
-      }
-      
-      case 'delete': {
-        const meetName = process.argv[3];
-        if (!meetName) {
-          console.error('Error: Meet name required for delete command');
-          console.log('Usage: node meet_delete.js delete "Meet Name"');
-          process.exit(1);
-        }
-        
-        console.log(`Searching for meet: ${meetName}`);
-        const meets = await getMeets();
-        const meetToDelete = meets.find(meet => 
-          meet.meet_info?.name?.toLowerCase() === meetName.toLowerCase()
-        );
-
-        if (!meetToDelete) {
-          console.error(`\nNo meet found with name: ${meetName}`);
-          if (meets.length > 0) {
-            console.log('\nAvailable meets:');
-            meets.forEach(meet => console.log(`- ${meet.meet_info?.name || 'Unknown'}`));
-          }
-          process.exit(1);
-        }
-
-        await deleteMeet(meetToDelete.id);
-        console.log('\nMeet deleted successfully!');
-        break;
-      }
-      
-      default: {
-        console.log('Usage:');
-        console.log('  List meets:   node meet_delete.js list');
-        console.log('  Delete meet:  node meet_delete.js delete "meet_name"');
-        process.exit(1);
-      }
-    }
-  } catch (error) {
-    console.error('\nError in CLI operation:');
-    console.error(error.message);
-    console.error('\nStack trace:');
-    console.error(error.stack);
-    process.exit(1);
-  }
-
-  setTimeout(() => process.exit(0), 1000);
-};
-
-// If running directly, handle CLI commands
-if (process.argv[1].endsWith('meet_delete.js')) {
-  handleCLI().catch(error => {
-    console.error('Unhandled error:', error);
-    process.exit(1);
-  });
 }
 
-export { deleteMeet };
+// API endpoint for meet deletion
+router.delete('/:meetId', async (req, res) => {
+  try {
+    const { meetId } = req.params;
+    
+    // Validate meet exists before starting deletion
+    const meetRef = db.collection('meet_data_collection').doc(meetId);
+    const meetDoc = await meetRef.get();
+    
+    if (!meetDoc.exists) {
+      console.log(`Meet not found: ${meetId}`);
+      return res.status(404).json({ 
+        error: 'Meet not found',
+        details: `No meet found with ID ${meetId}`
+      });
+    }
 
+    const meetName = meetDoc.data().meet_info?.name || 'Unnamed meet';
+    console.log(`Starting deletion process for meet: ${meetName} (${meetId})`);
+    
+    await deleteMeet(meetId);
+    
+    res.json({ 
+      message: 'Meet deleted successfully',
+      details: `Successfully deleted meet ${meetName} and cleaned up all references`
+    });
+  } catch (error) {
+    console.error('API Error:', error);
+    res.status(500).json({ 
+      error: 'Failed to delete meet',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined 
+    });
+  }
+});
+
+export { deleteMeet };
 export default router;

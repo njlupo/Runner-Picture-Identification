@@ -2,8 +2,11 @@ import React, { useState, useEffect, useContext } from 'react';
 import { AuthContext } from './auth/AuthComponents';
 import { db } from '../../firebase';
 import { doc, getDoc } from 'firebase/firestore';
-import { Loader2, UserCircle } from 'lucide-react';
+import { Loader2, UserCircle, Grid, CreditCard, Calendar, Users } from 'lucide-react';
 import PhotoGrid from './PhotoGrid';
+import PhotoCards from './PhotoCards';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 
 const YourPhotos = ({ showOnlyBanner = false, showOnlyContent = false }) => {
   const { user } = useContext(AuthContext);
@@ -78,6 +81,8 @@ const YourPhotos = ({ showOnlyBanner = false, showOnlyContent = false }) => {
           if (entry.photos?.length) {
             meetPhotos.push({
               meet_id: entry.meet_id,
+              meet_name: entry.meet_name,
+              meet_date: entry.meet_date,
               photos: entry.photos.map(photo => ({
                 ...photo,
                 athletes: [{
@@ -88,6 +93,9 @@ const YourPhotos = ({ showOnlyBanner = false, showOnlyContent = false }) => {
             });
           }
         });
+
+        // Sort meets by date
+        meetPhotos.sort((a, b) => new Date(b.meet_date) - new Date(a.meet_date));
 
         setMeetSections(meetPhotos);
       } catch (error) {
@@ -180,28 +188,98 @@ const YourPhotos = ({ showOnlyBanner = false, showOnlyContent = false }) => {
 
     if (showOnlyContent) {
       return (
-        <div className="space-y-4">
-          {meetSections.map((meet) => (
-            <div key={meet.meet_id} className="bg-[#0e1117] rounded-xl border border-gray-800/50 overflow-hidden">
-              <div className="w-full p-2">
-                <h3 className="text-lg font-medium text-gray-200">
-                  {meet.meet_id}
-                  <span className="ml-2 text-sm text-gray-400">
-                    ({meet.photos?.length || 0} photos)
-                  </span>
-                </h3>
+        <Tabs defaultValue="grid" className="w-full">
+          <div className="flex justify-end mb-4">
+            <TabsList className="bg-gray-800/50">
+              <TabsTrigger 
+                value="grid"
+                className="data-[state=active]:bg-indigo-600"
+              >
+                <Grid className="w-4 h-4 mr-2" />
+                Grid View
+              </TabsTrigger>
+              <TabsTrigger 
+                value="cards"
+                className="data-[state=active]:bg-indigo-600"
+              >
+                <CreditCard className="w-4 h-4 mr-2" />
+                Card View
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <TabsContent value="grid" className="space-y-4">
+            {meetSections.map((meet) => (
+              <div key={meet.meet_id} className="bg-[#0e1117] rounded-xl border border-gray-800/50 overflow-hidden">
+                <div className="w-full p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <Calendar className="w-5 h-5 text-gray-400" />
+                      <div>
+                        <h3 className="text-lg font-medium text-gray-200">
+                          {meet.meet_name || meet.meet_id}
+                        </h3>
+                        <p className="text-sm text-gray-400">
+                          {new Date(meet.meet_date).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric'
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-sm text-gray-400">
+                      {meet.photos?.length || 0} photos
+                    </span>
+                  </div>
+                </div>
+                <div className="p-2 pt-0">
+                  <PhotoGrid
+                    photos={meet.photos || []}
+                    meetName={meet.meet_name || meet.meet_id}
+                    athleteName={athleteName}
+                    hideNames={true}
+                  />
+                </div>
               </div>
-              <div className="p-2 pt-0">
-                <PhotoGrid
+            ))}
+          </TabsContent>
+
+          <TabsContent value="cards" className="space-y-4">
+            {meetSections.map((meet) => (
+              <div key={meet.meet_id} className="bg-[#0e1117] rounded-xl border border-gray-800/50 overflow-hidden">
+                <div className="w-full p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <Calendar className="w-5 h-5 text-gray-400" />
+                      <div>
+                        <h3 className="text-lg font-medium text-gray-200">
+                          {meet.meet_name || meet.meet_id}
+                        </h3>
+                        <p className="text-sm text-gray-400">
+                          {new Date(meet.meet_date).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric'
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-sm text-gray-400">
+                      {meet.photos?.length || 0} photos
+                    </span>
+                  </div>
+                </div>
+                <PhotoCards
                   photos={meet.photos || []}
-                  meetName={meet.meet_id}
+                  meetName={meet.meet_name || meet.meet_id}
                   athleteName={athleteName}
-                  hideNames={true}
+                  teamName={teamName}
                 />
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </TabsContent>
+        </Tabs>
       );
     }
   }
