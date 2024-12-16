@@ -4,13 +4,10 @@ import cv2
 from paddleocr import PaddleOCR
 import re
 from collections import Counter
-import logging
-
-logger = logging.getLogger(__name__)
 
 class BibNumberDetector:
     def __init__(self):
-        # Initialize OCR with GPU settings
+        # Initialize OCR with settings optimized for large images
         self.ocr = PaddleOCR(
             use_angle_cls=True,
             lang='en',
@@ -18,74 +15,28 @@ class BibNumberDetector:
             det_db_thresh=0.15,
             det_db_box_thresh=0.15,
             rec_model_dir='ch_PP-OCRv3_rec',
-            det_limit_side_len=2880,
-            # GPU configuration
-            use_gpu=True,
-            gpu_mem=2000,  # Allocate 2GB GPU memory
-            enable_mkldnn=True,  # Enable MKL-DNN acceleration
-            cpu_threads=4  # Fallback CPU threads if GPU is unavailable
+            det_limit_side_len=2880  # Higher limit for large images
         )
         self.number_frequencies = Counter()
-        
-        # Check CUDA availability for OpenCV
-        self.has_cuda = cv2.cuda.getCudaEnabledDeviceCount() > 0
-        if self.has_cuda:
-            # Initialize CUDA streams for parallel processing
-            self.cuda_stream = cv2.cuda.Stream()
-            logger.info("CUDA enabled for image processing")
-        else:
-            logger.warning("CUDA not available - using CPU processing")
 
     def preprocess_image(self, image):
-        """Enhanced preprocessing for large images with GPU acceleration."""
+        """Enhanced preprocessing for large images."""
         try:
-            if self.has_cuda:
-                # Upload image to GPU
-                gpu_image = cv2.cuda_GpuMat()
-                gpu_image.upload(image)
-                
-                # GPU-accelerated grayscale conversion
-                gray_gpu = cv2.cuda.cvtColor(gpu_image, cv2.COLOR_BGR2GRAY, stream=self.cuda_stream)
-                
-                # Download for CPU operations that don't have GPU equivalents
-                gray = gray_gpu.download()
-                
-                # CLAHE (currently no GPU implementation in OpenCV)
-                clahe = cv2.createCLAHE(clipLimit=4.0, tileGridSize=(8,8))
-                enhanced = clahe.apply(gray)
-                
-                # Upload enhanced image back to GPU
-                enhanced_gpu = cv2.cuda_GpuMat()
-                enhanced_gpu.upload(enhanced)
-                
-                # GPU-accelerated Gaussian blur
-                gaussian_gpu = cv2.cuda.GaussianBlur(enhanced_gpu, (0, 0), 2.0)
-                
-                # Download for CPU operations
-                gaussian = gaussian_gpu.download()
-                enhanced = enhanced_gpu.download()
-                
-                # Unsharp masking on CPU (complex operation)
-                unsharp = cv2.addWeighted(enhanced, 2.0, gaussian, -1.0, 0)
-                
-                # Upload back to GPU for remaining operations
-                unsharp_gpu = cv2.cuda_GpuMat()
-                unsharp_gpu.upload(unsharp)
-                
-                # GPU-accelerated bilateral filter
-                denoised_gpu = cv2.cuda.bilateralFilter(unsharp_gpu, 9, 75, 75)
-                denoised = denoised_gpu.download()
-                
-            else:
-                # CPU fallback
-                gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-                clahe = cv2.createCLAHE(clipLimit=4.0, tileGridSize=(8,8))
-                enhanced = clahe.apply(gray)
-                gaussian = cv2.GaussianBlur(enhanced, (0, 0), 2.0)
-                unsharp = cv2.addWeighted(enhanced, 2.0, gaussian, -1.0, 0)
-                denoised = cv2.bilateralFilter(unsharp, 9, 75, 75)
+            # Convert to grayscale
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
             
-            # Adaptive thresholding (CPU operation)
+            # Enhance contrast with CLAHE
+            clahe = cv2.createCLAHE(clipLimit=4.0, tileGridSize=(8,8))
+            enhanced = clahe.apply(gray)
+            
+            # Apply unsharp masking
+            gaussian = cv2.GaussianBlur(enhanced, (0, 0), 2.0)
+            unsharp = cv2.addWeighted(enhanced, 2.0, gaussian, -1.0, 0)
+            
+            # Bilateral filter for noise reduction
+            denoised = cv2.bilateralFilter(unsharp, 9, 75, 75)
+            
+            # Adaptive thresholding
             thresh = cv2.adaptiveThreshold(
                 denoised,
                 255,
@@ -102,90 +53,8 @@ class BibNumberDetector:
             return cleaned
             
         except Exception as e:
-            logger.error(f"Error in preprocessing: {str(e)}")
+            print(f"Error in preprocessing: {str(e)}")
             return image
-
-    def process_image(self, image, image_name=""):
-        """Process a single image with GPU acceleration where available."""
-        try:
-            valid_detections = {}
-            
-            # Create ROI mask
-            height, width = image.shape[:2]
-            roi_mask = np.zeros((height, width), dtype=np.uint8)
-            roi_mask[height//4:3*height//4, width//4:3*width//4] = 255
-            
-            if self.has_cuda:
-                # Upload image to GPU
-                gpu_image = cv2.cuda_GpuMat()
-                gpu_image.upload(image)
-                
-                # GPU-accelerated color conversion
-                rgb_version_gpu = cv2.cuda.cvtColor(gpu_image, cv2.COLOR_BGR2RGB)
-                rgb_version = rgb_version_gpu.download()
-                
-                # Process original image
-                self._process_version(rgb_version, valid_detections)
-                
-                # Process preprocessed version
-                preprocessed = self.preprocess_image(image)
-                preprocessed = cv2.bitwise_and(preprocessed, preprocessed, mask=roi_mask)
-                self._process_version(preprocessed, valid_detections)
-                
-                # Try with increased contrast using GPU
-                contrast_gpu = cv2.cuda.multiply(gpu_image, 2.0)
-                contrast_gpu = cv2.cuda.add(contrast_gpu, -50)
-                contrast = contrast_gpu.download()
-                self._process_version(contrast, valid_detections)
-                
-            else:
-                # CPU fallback processing
-                rgb_version = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-                self._process_version(rgb_version, valid_detections)
-                
-                preprocessed = self.preprocess_image(image)
-                preprocessed = cv2.bitwise_and(preprocessed, preprocessed, mask=roi_mask)
-                self._process_version(preprocessed, valid_detections)
-                
-                contrast = cv2.convertScaleAbs(image, alpha=2.0, beta=-50)
-                self._process_version(contrast, valid_detections)
-            
-            # Try multiple scales
-            scales = [0.75, 1.25, 1.5, 2.0]
-            for scale in scales:
-                width = int(image.shape[1] * scale)
-                height = int(image.shape[0] * scale)
-                
-                if self.has_cuda:
-                    # GPU-accelerated resizing
-                    resized_gpu = cv2.cuda.resize(gpu_image, (width, height))
-                    resized = resized_gpu.download()
-                    
-                    preprocessed_gpu = cv2.cuda_GpuMat()
-                    preprocessed_gpu.upload(preprocessed)
-                    resized_prep_gpu = cv2.cuda.resize(preprocessed_gpu, (width, height))
-                    resized_prep = resized_prep_gpu.download()
-                else:
-                    # CPU fallback resizing
-                    resized = cv2.resize(image, (width, height))
-                    resized_prep = cv2.resize(preprocessed, (width, height))
-                
-                self._process_version(resized, valid_detections)
-                self._process_version(resized_prep, valid_detections)
-
-            detected_numbers = list(valid_detections.keys())
-            if detected_numbers:
-                logger.info(f"Detected bib numbers in {image_name}: {', '.join(detected_numbers)}")
-            else:
-                logger.info(f"No bib numbers detected in {image_name}")
-
-            return detected_numbers, valid_detections
-
-        except Exception as e:
-            logger.error(f"Error processing image {image_name}: {str(e)}")
-            return [], {}
-
-    # Rest of the methods remain the same...
 
     def validate_bib_number(self, text, confidence):
         """Enhanced bib number validation for large images."""
@@ -253,3 +122,48 @@ class BibNumberDetector:
                         if should_add:
                             valid_detections[bib_number] = confidence
 
+    def process_image(self, image, image_name=""):
+        """Process a single image with multiple preprocessing techniques."""
+        try:
+            valid_detections = {}
+            
+            # Create ROI mask
+            height, width = image.shape[:2]
+            roi_mask = np.zeros((height, width), dtype=np.uint8)
+            roi_mask[height//4:3*height//4, width//4:3*width//4] = 255
+            
+            # Process original image
+            rgb_version = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            self._process_version(rgb_version, valid_detections)
+            
+            # Process preprocessed version
+            preprocessed = self.preprocess_image(image)
+            preprocessed = cv2.bitwise_and(preprocessed, preprocessed, mask=roi_mask)
+            self._process_version(preprocessed, valid_detections)
+            
+            # Try with increased contrast
+            contrast = cv2.convertScaleAbs(image, alpha=2.0, beta=-50)
+            self._process_version(contrast, valid_detections)
+            
+            # Try multiple scales
+            scales = [0.75, 1.25, 1.5, 2.0]
+            for scale in scales:
+                width = int(image.shape[1] * scale)
+                height = int(image.shape[0] * scale)
+                resized = cv2.resize(image, (width, height))
+                self._process_version(resized, valid_detections)
+                
+                resized_prep = cv2.resize(preprocessed, (width, height))
+                self._process_version(resized_prep, valid_detections)
+
+            detected_numbers = list(valid_detections.keys())
+            if detected_numbers:
+                print(f"Detected bib numbers in {image_name}: {', '.join(detected_numbers)}")
+            else:
+                print(f"No bib numbers detected in {image_name}")
+
+            return detected_numbers, valid_detections
+
+        except Exception as e:
+            print(f"Error processing image {image_name}: {str(e)}")
+            return [], {}

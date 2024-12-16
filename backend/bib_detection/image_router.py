@@ -22,12 +22,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Enable CUDA for OpenCV if available
-if cv2.cuda.getCudaEnabledDeviceCount() > 0:
-    logger.info("CUDA is available for OpenCV - GPU acceleration enabled")
-else:
-    logger.warning("CUDA is not available for OpenCV - falling back to CPU")
-
 class BibDetectionRouter:
     def __init__(self):
         # Setup logging
@@ -42,14 +36,8 @@ class BibDetectionRouter:
         # Initialize core detectors
         self.small_detector = SmallImageDetector()
         self.large_detector = LargeImageDetector()
-        self.size_threshold = 1000000  # 1MB threshold (1,000 KB)
-        
-        # Adjust number of workers based on GPU memory
-        if cv2.cuda.getCudaEnabledDeviceCount() > 0:
-            # Start with fewer workers when using GPU to avoid memory issues
-            self.max_workers = 2
-        else:
-            self.max_workers = 4
+        self.size_threshold = 5000000  # 5MB threshold
+        self.max_workers = 4  # For parallel processing
 
     def get_image_size(self, image_data: bytes) -> int:
         """Get the size of image data in bytes."""
@@ -64,19 +52,12 @@ class BibDetectionRouter:
             image = Image.open(io.BytesIO(image_data)).convert('RGB')
             img_cv = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
             
-            # Upload to GPU if available
-            if cv2.cuda.getCudaEnabledDeviceCount() > 0:
-                img_cv = cv2.cuda_GpuMat(img_cv)
-            
             # Route to appropriate detector based on image size
             image_size = self.get_image_size(image_data)
             detector = self.large_detector if image_size >= self.size_threshold else self.small_detector
             
             # Process image
-            detected_numbers, confidence_scores = detector.process_image(
-                img_cv.download() if isinstance(img_cv, cv2.cuda_GpuMat) else img_cv, 
-                image_path
-            )
+            detected_numbers, confidence_scores = detector.process_image(img_cv, image_path)
             
             return image_path, detected_numbers, confidence_scores
             
@@ -136,18 +117,6 @@ class BibDetectionRouter:
                     }
         
         return results
-
-# Rest of the code remains the same...
-
-
-
-
-
-
-
-
-
-
 
 
 def process_images(meet_id: str, data_file: str) -> Dict:
