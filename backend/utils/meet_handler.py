@@ -87,36 +87,51 @@ class MeetDataHandler:
 
     @staticmethod
     def _safe_convert(value: Any) -> Any:
+        # Return None for null/nan values
         if pd.isna(value):
             return None
-        if isinstance(value, (np.integer, pd.Int64Dtype)):
-            return int(value)
+            
+        # Handle different types of values
+        if isinstance(value, (np.integer, pd.Int64Dtype, int)):
+            return str(int(value))
         if isinstance(value, (np.floating, float)):
-            return float(value) if not np.isnan(value) else None
-        if isinstance(value, (np.bool_)):
-            return bool(value)
+            if np.isnan(value):
+                return None
+            # Convert float to integer if it's a whole number
+            if value.is_integer():
+                return str(int(value))
+            return str(value)
+        if isinstance(value, np.bool_):
+            return str(value)
+        
+        # Handle arrays and series
         if isinstance(value, (np.ndarray, pd.Series)):
             return [MeetDataHandler._safe_convert(x) for x in value if pd.notna(x)]
+        
+        # Convert everything else to string if not None
         return str(value) if value is not None else None
 
-    def _process_time(self, time_str: str) -> Optional[float]:
+    def _process_time(self, time_str: str) -> Optional[str]:
+        """Convert time values to string representation"""
         try:
             if pd.isna(time_str):
                 return None
             if ':' in str(time_str):
                 minutes, seconds = time_str.split(':')
-                return float(minutes) * 60 + float(seconds)
-            return float(time_str)
+                # Convert to seconds then back to string
+                total_seconds = float(minutes) * 60 + float(seconds)
+                return str(total_seconds)
+            return str(float(time_str)) if time_str is not None else None
         except (ValueError, AttributeError):
             return None
 
     def _format_entry_data(self, row: pd.Series) -> Dict[str, Any]:
         return {
             'meet_info': {
-                'meet_id': self.meet_id,
-                'meet_date': self.meet_date,
-                'name': self.meet_name,
-                'storage_folder': self.storage_folder
+                'meet_id': self._safe_convert(self.meet_id),
+                'meet_date': self._safe_convert(self.meet_date),
+                'name': self._safe_convert(self.meet_name),
+                'storage_folder': self._safe_convert(self.storage_folder)
             },
             'athlete': {
                 'id': self._safe_convert(row.get('ANetAthleteId')),
@@ -150,8 +165,8 @@ class MeetDataHandler:
             'system_info': {
                 'created_at': datetime.now().isoformat(),
                 'updated_at': datetime.now().isoformat(),
-                'source_file': self.file_name,
-                'storage_path': f"{self.storage_folder}/{self.file_name}"
+                'source_file': self._safe_convert(self.file_name),
+                'storage_path': self._safe_convert(f"{self.storage_folder}/{self.file_name}")
             }
         }
 
@@ -217,30 +232,30 @@ class MeetDataHandler:
     def _write_meet_metadata(self, stats: MeetStats) -> None:
         metadata = {
             'meet_info': {
-                'name': self.meet_name,
-                'date': self.meet_date,
-                'id': self.meet_id,
-                'storage_folder': self.storage_folder
+                'name': self._safe_convert(self.meet_name),
+                'date': self._safe_convert(self.meet_date),
+                'id': self._safe_convert(self.meet_id),
+                'storage_folder': self._safe_convert(self.storage_folder)
             },
             'stats': {
-                'total_entries': stats.total_entries,
-                'total_athletes': stats.total_athletes,
-                'total_teams': stats.total_teams,
-                'divisions': list(stats.divisions),
-                'events': list(stats.events),
+                'total_entries': self._safe_convert(stats.total_entries),
+                'total_athletes': self._safe_convert(stats.total_athletes),
+                'total_teams': self._safe_convert(stats.total_teams),
+                'divisions': [self._safe_convert(div) for div in stats.divisions],
+                'events': [self._safe_convert(event) for event in stats.events],
                 'team_stats': {
-                    team_code: {
-                        'entry_count': team_stats['entry_count'],
-                        'divisions': list(team_stats['divisions']),
-                        'events': list(team_stats['events'])
+                    self._safe_convert(team_code): {
+                        'entry_count': self._safe_convert(team_stats['entry_count']),
+                        'divisions': [self._safe_convert(div) for div in team_stats['divisions']],
+                        'events': [self._safe_convert(event) for event in team_stats['events']]
                     }
                     for team_code, team_stats in stats.team_stats.items()
                 }
             },
             'storage': {
-                'folder_name': self.storage_folder,
-                'folder_path': self.storage_path,
-                'source_file': self.file_name
+                'folder_name': self._safe_convert(self.storage_folder),
+                'folder_path': self._safe_convert(self.storage_path),
+                'source_file': self._safe_convert(self.file_name)
             },
             'system_info': {
                 'processed_at': datetime.now().isoformat(),
@@ -257,7 +272,7 @@ class MeetDataHandler:
         blob.upload_from_filename(self.file_path)
         return blob.public_url
 
-    def process_meet(self) -> str:
+    def process_meet(self) -> Dict[str, str]:
         self.logger.info(f"Processing meet: {self.meet_name}")
         
         df = pd.read_csv(self.file_path)
@@ -271,7 +286,7 @@ class MeetDataHandler:
         self.upload_source_file()
         
         return {
-            'meet_id': self.meet_id,
-            'total_entries': stats.total_entries,
-            'total_athletes': stats.total_athletes
+            'meet_id': self._safe_convert(self.meet_id),
+            'total_entries': self._safe_convert(stats.total_entries),
+            'total_athletes': self._safe_convert(stats.total_athletes)
         }

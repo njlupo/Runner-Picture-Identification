@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Trophy, MapPin, Star } from 'lucide-react';
+import CartoonFilters from './CartoonFilters';
 
 const TestCard = ({ athlete }) => {
   const [isFlipped, setIsFlipped] = useState(false);
@@ -14,6 +15,7 @@ const TestCard = ({ athlete }) => {
 
   return (
     <div className="card-container">
+      <CartoonFilters />
       <style>{`
         .card-container {
           perspective: 1000px;
@@ -126,6 +128,62 @@ const TestCard = ({ athlete }) => {
           margin: 16px;
         }
 
+        .cartoon-effect {
+          position: relative;
+          width: 100%;
+          height: 100%;
+        }
+
+        .cartoon-image {
+          filter: url(#cartoon-edges);
+          /* Remove the additional contrast/saturate/brightness filters if they're too strong */
+        }
+
+        .cartoon-effect {
+          position: relative;
+          width: 100%;
+          height: 100%;
+        }
+
+        /* Add subtle halftone effect */
+        .cartoon-effect::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background-image: radial-gradient(
+            circle at 2px 2px,
+            rgba(0, 0, 0, 0.05) 1px,
+            transparent 1px
+          );
+          background-size: 4px 4px;
+          z-index: 2;
+          opacity: 0.3;
+        }
+
+        .cartoon-effect::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(
+            45deg,
+            rgba(255, 255, 255, 0.1) 0%,
+            rgba(255, 255, 255, 0) 100%
+          );
+          z-index: 2;
+        }
+
+        .cartoon-effect::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: repeating-linear-gradient(
+            45deg,
+            rgba(0, 0, 0, 0.05) 0px,
+            rgba(0, 0, 0, 0) 1px
+          );
+          z-index: 3;
+        }
+
         .trophy-badge {
           position: absolute;
           bottom: 1rem;
@@ -175,11 +233,13 @@ const TestCard = ({ athlete }) => {
 
             {/* Image Section */}
             <div className="image-container">
-              <img
-                src={athlete.imageUrl}
-                alt={athlete.name}
-                className="w-full h-full object-cover"
-              />
+              <div className="cartoon-effect">
+                <img
+                  src={athlete.imageUrl}
+                  alt={athlete.name}
+                  className="w-full h-full object-cover cartoon-image"
+                />
+              </div>
               <div className="absolute bottom-4 left-4 z-10 bg-white/90 p-3 rounded-lg">
                 <h3 className="text-2xl font-black text-orange-500 tracking-tight mb-1">{athlete.name}</h3>
                 <div className="flex items-center text-gray-600">
