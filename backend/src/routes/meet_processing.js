@@ -17,6 +17,9 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
 });
 
+// Required fields in the CSV
+const REQUIRED_FIELDS = ['FirstName', 'LastName'];
+
 class MeetStats {
   constructor() {
     this.totalEntries = 0;
@@ -64,30 +67,56 @@ class MeetDataHandler {
     if (value === null || value === undefined || Number.isNaN(value)) {
       return null;
     }
+
+    // For numbers
     if (typeof value === 'number') {
-      return Number.isInteger(value) ? String(value) : String(value);
+      // Remove decimal .0 from any float
+      return String(parseFloat(value)).replace(/\.0+$/, '');
     }
+
     if (Array.isArray(value)) {
       return value.filter(v => v != null).map(v => this._safeConvert(v));
     }
+
+    // If it's a string containing a number with .0
+    if (typeof value === 'string' && /^\d+\.0+$/.test(value)) {
+      return value.replace(/\.0+$/, '');
+    }
+
     return String(value);
   }
 
-  _processTime(timeStr) {
-    if (!timeStr) return null;
-    try {
-      if (timeStr.includes(':')) {
-        const [minutes, seconds] = timeStr.split(':');
-        const totalSeconds = parseFloat(minutes) * 60 + parseFloat(seconds);
-        return String(totalSeconds);
+  _validateRequiredFields(row) {
+    const missingFields = [];
+    
+    // Check required name fields
+    for (const field of REQUIRED_FIELDS) {
+      if (!row[field] || row[field].toString().trim() === '') {
+        missingFields.push(field);
       }
-      return String(parseFloat(timeStr));
-    } catch (error) {
-      return null;
     }
+    
+    // Check for either Comp Number or Competition Number
+    const hasCompNumber = row['Comp Number'] && row['Comp Number'].toString().trim() !== '';
+    const hasCompetitionNumber = row['Competition Number'] && row['Competition Number'].toString().trim() !== '';
+    
+    if (!hasCompNumber && !hasCompetitionNumber) {
+      missingFields.push('Competition/Comp Number');
+    }
+    
+    return missingFields;
   }
 
   _formatEntryData(row) {
+    // Validate required fields first
+    const missingFields = this._validateRequiredFields(row);
+    if (missingFields.length > 0) {
+      throw new Error(`Missing required fields: ${missingFields.join(', ')}`);
+    }
+
+    // Get competition number from either field name
+    const competitionNumber = row['Comp Number'] || row['Competition Number'];
+
     return {
       meet_info: {
         meet_id: this._safeConvert(this.meetId),
@@ -96,14 +125,13 @@ class MeetDataHandler {
         storage_folder: this._safeConvert(this.storageFolder)
       },
       athlete: {
-        id: this._safeConvert(row.ANetAthleteId),
         first_name: this._safeConvert(row.FirstName),
         last_name: this._safeConvert(row.LastName),
         grade: this._safeConvert(row.Grade),
         gender: this._safeConvert(row.Gender),
         birthdate: this._safeConvert(row.Birthdate),
-        registration_number: this._safeConvert(row['Reg Number']),
-        competition_number: this._safeConvert(row['Comp Number'])
+        competition_number: this._safeConvert(competitionNumber),
+        registration_number: this._safeConvert(row['Reg Number'])
       },
       team: {
         id: this._safeConvert(row.ANetTeamId),
@@ -119,11 +147,6 @@ class MeetDataHandler {
         distance: this._safeConvert(row.Distance),
         meters: this._safeConvert(row.Meters)
       },
-      performance: {
-        seed_time: this._processTime(row.Seed),
-        seed_display: this._safeConvert(row.Seed),
-        status: this._safeConvert(row.AcceptanceStatus)
-      },
       system_info: {
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -134,45 +157,46 @@ class MeetDataHandler {
   }
 
   _updateStats(stats, entry) {
-    const teamCode = entry.team.code;
-    if (!stats.teamStats.has(teamCode)) {
-      stats.teamStats.set(teamCode, {
-        entry_count: 0,
-        divisions: new Set(),
-        events: new Set()
-      });
+    // Update team stats if team information exists
+    if (entry.team.code) {
+      if (!stats.teamStats.has(entry.team.code)) {
+        stats.teamStats.set(entry.team.code, {
+          entry_count: 0,
+          divisions: new Set(),
+          events: new Set()
+        });
+      }
+      
+      const teamStats = stats.teamStats.get(entry.team.code);
+      teamStats.entry_count += 1;
+      
+      if (entry.event.division) {
+        teamStats.divisions.add(entry.event.division);
+        stats.divisions.add(entry.event.division);
+      }
+      
+      if (entry.event.distance) {
+        teamStats.events.add(entry.event.distance);
+        stats.events.add(entry.event.distance);
+      }
     }
     
-    const teamStats = stats.teamStats.get(teamCode);
-    teamStats.entry_count += 1;
-    teamStats.divisions.add(entry.event.division);
-    teamStats.events.add(entry.event.distance);
-    
     stats.totalEntries += 1;
-    stats.divisions.add(entry.event.division);
-    stats.events.add(entry.event.distance);
   }
 
   async _processEntries(rows) {
     const stats = new MeetStats();
     const entries = [];
     const seenAthletes = new Set();
-    const seenTeams = new Set();
     
     for (const row of rows) {
       const entry = this._formatEntryData(row);
       entries.push(entry);
       
-      const athleteId = entry.athlete.id;
-      if (!seenAthletes.has(athleteId)) {
-        seenAthletes.add(athleteId);
+      // Track unique athletes by competition number
+      if (!seenAthletes.has(entry.athlete.competition_number)) {
+        seenAthletes.add(entry.athlete.competition_number);
         stats.totalAthletes += 1;
-      }
-      
-      const teamCode = entry.team.code;
-      if (!seenTeams.has(teamCode)) {
-        seenTeams.add(teamCode);
-        stats.totalTeams += 1;
       }
       
       this._updateStats(stats, entry);
@@ -186,7 +210,8 @@ class MeetDataHandler {
     let count = 0;
     
     for (const entry of entries) {
-      const entryId = `${entry.athlete.id}_${entry.event.division_id}`;
+      // Use competition number as part of the entry ID
+      const entryId = `${entry.athlete.competition_number}_${Date.now()}_${count}`;
       const entryRef = this.db
         .collection('meet_data_collection')
         .doc(this.meetId)
@@ -263,10 +288,9 @@ class MeetDataHandler {
       }
     });
     
-    // Get the signed URL or public URL if your bucket permissions allow it
     const [url] = await file.getSignedUrl({
       action: 'read',
-      expires: '03-01-2500' // Far future expiration
+      expires: '03-01-2500'
     });
     
     return url;
@@ -279,7 +303,11 @@ class MeetDataHandler {
     const rows = await new Promise((resolve, reject) => {
       const results = [];
       fs.createReadStream(this.filePath)
-        .pipe(parse({ columns: true, skip_empty_lines: true }))
+        .pipe(parse({ 
+          columns: true, 
+          skip_empty_lines: true,
+          trim: true
+        }))
         .on('data', (data) => results.push(data))
         .on('end', () => resolve(results))
         .on('error', reject);
