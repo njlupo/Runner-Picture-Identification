@@ -8,6 +8,7 @@ import editPictureDataRouter from './routes/edit_picture_data.js';
 import bibDetectionRouter from './routes/bib_detection.js';
 import { photoLinkerRouter } from './routes/photo_athlete_linker.js';
 import meetRoutes from './routes/single_meet_data.js';
+import meetProcessingRouter from './routes/meet_processing.js';
 
 // Load environment variables
 dotenv.config();
@@ -51,6 +52,7 @@ app.use('/api/meet', singleMeetRouter);
 app.use('/api/metadata', editPictureDataRouter);
 app.use('/api', photoLinkerRouter);
 app.use('/', bibDetectionRouter);
+app.use('/api', meetProcessingRouter);
 
 // Adds /api/meets route from the second block
 app.use('/api/meets', meetRoutes);

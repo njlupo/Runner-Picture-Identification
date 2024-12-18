@@ -195,7 +195,8 @@ const AdminPortal = () => {
       formData.append('meetName', meetName);
       formData.append('meetDate', meetDate);
       
-      const response = await fetch('http://localhost:5000/api/process-meet', {
+      // Update the URL to point to the Express server
+      const response = await fetch('http://localhost:3001/api/process-meet', {
         method: 'POST',
         body: formData,
       });
