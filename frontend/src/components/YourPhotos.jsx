@@ -2,11 +2,11 @@ import React, { useState, useEffect, useContext } from 'react';
 import { AuthContext } from './auth/AuthComponents';
 import { db } from '../../firebase';
 import { doc, getDoc } from 'firebase/firestore';
-import { Loader2, UserCircle, Grid, CreditCard, Calendar, Users } from 'lucide-react';
+import { Loader2, Grid, CreditCard, Calendar } from 'lucide-react';
 import PhotoGrid from './PhotoGrid';
 import PhotoCards from './PhotoCards';
+import ProfileBanner from './profileComponents/ProfileBanner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
 
 const YourPhotos = ({ showOnlyBanner = false, showOnlyContent = false }) => {
   const { user } = useContext(AuthContext);
@@ -142,47 +142,13 @@ const YourPhotos = ({ showOnlyBanner = false, showOnlyContent = false }) => {
   if (!error) {
     if (showOnlyBanner) {
       return (
-        <div className="flex items-center h-full">
-          <div className="flex items-center gap-12 pl-4">
-            <div className="w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#dadadc] to-[#181aba]">
-              <div className="relative w-56 h-56 rounded-full flex items-center justify-center bg-gradient-to-b from-[#a3a0a0] to-[#17216b] shadow-lg">
-                <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/40 via-transparent to-transparent"></div>
-                <div className="w-52 h-52 rounded-full overflow-hidden bg-gray-800 flex items-center justify-center shadow-xl ring-4 ring-gray-900/20">
-                  {profilePhoto ? (
-                    <img 
-                      src={profilePhoto} 
-                      alt="Profile" 
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <UserCircle className="w-28 h-28 text-gray-600" />
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-4">
-              <h2 className="text-4xl font-bold text-white leading-tight">
-                {athleteName}
-              </h2>
-              <div className="flex items-center gap-3">
-                <span className="text-2xl text-gray-400">|</span>
-                <p className="text-2xl text-gray-300 font-medium">
-                  {teamName}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <p className="text-2xl text-gray-300">
-                  {meetSections.reduce((acc, meet) => acc + (meet.photos?.length || 0), 0)} Photos
-                </p>
-                <span className="text-2xl text-gray-400">|</span>
-                <p className="text-2xl text-gray-300">
-                  {meetSections.length} Meets
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ProfileBanner
+          profilePhoto={profilePhoto}
+          athleteName={athleteName}
+          teamName={teamName}
+          totalPhotos={meetSections.reduce((acc, meet) => acc + (meet.photos?.length || 0), 0)}
+          totalMeets={meetSections.length}
+        />
       );
     }
 
