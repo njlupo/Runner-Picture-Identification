@@ -3,8 +3,7 @@ import Papa from 'papaparse';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader } from 'lucide-react';
 
-const BACKEND_URL = 'http://localhost:3001';
-
+const BACKEND_URL = 'https://athlete-photo-backend-208677157472.us-central1.run.app'
 const CSVTable = ({ eventData }) => {
   const [data, setData] = useState({ headers: [], rows: [] });
   const [loading, setLoading] = useState(true);

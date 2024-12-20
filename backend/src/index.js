@@ -17,7 +17,9 @@ const app = express();
 
 // In index.js
 const corsOptions = {
-  origin: true, // For development. In production, specify your domains
+  origin: process.env.NODE_ENV === 'production' 
+    ? ['https://your-frontend-domain.com']
+    : true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
   exposedHeaders: ['Content-Disposition', 'Content-Type'],

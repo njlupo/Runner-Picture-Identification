@@ -25,7 +25,7 @@ const TeamPhotoModal = ({
       const profiles = {};
       for (const athlete of photo.athletes) {
         try {
-          const response = await fetch('http://localhost:3001/api/athletes/search', {
+          const response = await fetch('https://athlete-photo-backend-208677157472.us-central1.run.app/api/athletes/search', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

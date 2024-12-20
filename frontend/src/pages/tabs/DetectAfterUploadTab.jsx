@@ -8,7 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 // Constants
 const FILE_SIZE_LIMIT = 10 * 1024 * 1024; // 10MB
 const ALLOWED_FILE_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
-const API_BASE_URL = 'http://localhost:3001/api';
+const API_BASE_URL = 'https://athlete-photo-backend-208677157472.us-central1.run.app/api';
 
 // Extracted Components
 const LoadingState = () => (

@@ -13,7 +13,7 @@ import DetectAfterUploadTab from './tabs/DetectAfterUploadTab';
 import TestTab from './tabs/testtab';
 
 // Constants
-const BACKEND_URL = 'http://localhost:3001'; // Or use import.meta.env.VITE_BACKEND_URL if configured
+const BACKEND_URL = 'https://athlete-photo-backend-208677157472.us-central1.run.app'; // Or use import.meta.env.VITE_BACKEND_URL if configured
 
 // Utility functions
 const formatDateString = (dateStr) => {

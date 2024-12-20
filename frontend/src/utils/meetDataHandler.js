@@ -24,7 +24,7 @@
 //     try {
 //       setIsLoading(true);
 //       setError(null);
-//       const response = await fetch('http://localhost:3001/api/meets');
+//       const response = await fetch('https://athlete-photo-backend-208677157472.us-central1.run.app/api/meets');
 //       if (!response.ok) {
 //         throw new Error('Failed to fetch meets');
 //       }
@@ -117,7 +117,7 @@
 //       setDeleteInProgress(meetId);
 //       setError(null);
 
-//       const response = await fetch(`http://localhost:3001/api/meets/${meetId}`, {
+//       const response = await fetch(`https://athlete-photo-backend-208677157472.us-central1.run.app/api/meets/${meetId}`, {
 //         method: 'DELETE'
 //       });
 

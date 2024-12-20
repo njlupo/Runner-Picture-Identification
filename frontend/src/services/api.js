@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:3001/api';
+const API_BASE_URL = 'https://athlete-photo-backend-208677157472.us-central1.run.app/api';
 
 export const searchAthletes = async (searchParams) => {
   try {
