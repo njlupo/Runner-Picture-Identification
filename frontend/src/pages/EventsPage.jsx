@@ -10,7 +10,7 @@ import PhotosTab from './tabs/PhotosTab';
 import DetailsTab from './tabs/DetailsTab';
 import EditPictureDataTab from './tabs/EditPictureData';
 import DetectAfterUploadTab from './tabs/DetectAfterUploadTab';
-import TestTab from './tabs/testtab';
+// import TestTab from './tabs/testtab';
 
 // Constants
 const BACKEND_URL = 'https://athlete-photo-backend-208677157472.us-central1.run.app'; // Or use import.meta.env.VITE_BACKEND_URL if configured
@@ -228,10 +228,10 @@ const EventDetails = () => {
               Entries
             </TabsTrigger>
             <TabsTrigger 
-              value="photos"
+              value="detect-after-upload"
               className="flex-1 sm:flex-none px-8 rounded-md data-[state=active]:bg-[#B91C1C] data-[state=active]:text-white"
             >
-              Photos
+              Upload Photos
             </TabsTrigger>
             <TabsTrigger 
               value="details"
@@ -245,17 +245,17 @@ const EventDetails = () => {
             >
               Edit Picture Data
             </TabsTrigger>
-            <TabsTrigger 
+            {/* <TabsTrigger 
               value="test_tab"
               className="flex-1 sm:flex-none px-8 rounded-md data-[state=active]:bg-[#B91C1C] data-[state=active]:text-white"
             >
               Test Tab
-            </TabsTrigger>
+            </TabsTrigger> */}
             <TabsTrigger 
-              value="detect-after-upload"
+              value="photos"
               className="flex-1 sm:flex-none px-8 rounded-md data-[state=active]:bg-[#B91C1C] data-[state=active]:text-white"
             >
-              Detect After Upload
+              No Detection Uploads
             </TabsTrigger>
           </TabsList>
 
@@ -264,9 +264,10 @@ const EventDetails = () => {
               <EntriesTab eventData={eventData} />
             </TabsContent>
 
-            <TabsContent value="photos" className="mt-0">
-              <PhotosTab eventData={eventData} />
+            <TabsContent value="detect-after-upload" className="mt-0">
+              <DetectAfterUploadTab eventData={eventData} />
             </TabsContent>
+
 
             <TabsContent value="details" className="mt-0">
               <DetailsTab eventData={eventData} />
@@ -276,12 +277,12 @@ const EventDetails = () => {
               <EditPictureDataTab eventData={eventData} />
             </TabsContent>
 
-            <TabsContent value="test_tab" className="mt-0">
+            {/* <TabsContent value="test_tab" className="mt-0">
               <TestTab eventData={eventData} />
-            </TabsContent>
+            </TabsContent> */}
 
-            <TabsContent value="detect-after-upload" className="mt-0">
-              <DetectAfterUploadTab eventData={eventData} />
+            <TabsContent value="photos" className="mt-0">
+              <PhotosTab eventData={eventData} />
             </TabsContent>
           </div>
         </Tabs>

@@ -6,11 +6,11 @@ import os
 app = Flask(__name__, static_folder='build', static_url_path='/')
 CORS(app)  # Enable CORS for frontend requests
 
-# Initialize the AthletePhotoLookup class
+# Initialized the AthletePhotoLookup class
 lookup = AthletePhotoLookup()
 
 @app.route('/api/search-athlete', methods=['POST'])
-def search_athlete():
+def search_athlete(): 
     try:
         data = request.json
         # Log the incoming request

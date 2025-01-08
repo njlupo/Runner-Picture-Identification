@@ -212,6 +212,9 @@ const PhotosTab = ({ eventData }) => {
                   ({photos.length} photos)
                 </span>
               </CardTitle>
+              <p className="text-sm text-gray-400">
+                  Photos will be uploaded directly to the database without bib number tagging.
+                </p>
               <div className="relative">
                 <input
                   type="file"
