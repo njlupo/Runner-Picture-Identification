@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Users, Calendar, Trophy, Target, Layers, Award, MapPin, School, Clock, Star } from 'lucide-react';
+import { Users, Trophy, Target, Layers, Award, MapPin, School } from 'lucide-react';
 
 const StatsCard = ({ icon: Icon, title, value, description }) => (
   <Card className="bg-gray-900/50 backdrop-blur-sm border border-gray-800/50 overflow-hidden group hover:border-blue-500/20 transition-colors duration-300">
@@ -9,9 +9,7 @@ const StatsCard = ({ icon: Icon, title, value, description }) => (
         <div>
           <p className="text-sm font-medium text-gray-400">{title}</p>
           <h4 className="mt-2 text-2xl font-bold text-white group-hover:text-blue-400 transition-colors">{value}</h4>
-          {description && (
-            <p className="mt-1 text-sm text-gray-500">{description}</p>
-          )}
+          {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}
         </div>
         <div className="p-2 bg-blue-500/10 rounded-xl group-hover:bg-blue-500/20 transition-colors">
           <Icon className="w-6 h-6 text-blue-400" />
@@ -28,9 +26,7 @@ const BarGraph = ({ data, maxValue }) => (
         <div className="flex justify-between text-sm">
           <div className="flex items-center gap-2">
             <span className="text-gray-300 font-medium">{label}</span>
-            {secondaryLabel && (
-              <span className="text-gray-500 text-xs">({secondaryLabel})</span>
-            )}
+            {secondaryLabel && <span className="text-gray-500 text-xs">({secondaryLabel})</span>}
           </div>
           <span className="text-gray-400 font-medium">{value}</span>
         </div>
@@ -46,192 +42,150 @@ const BarGraph = ({ data, maxValue }) => (
 );
 
 const DetailsTab = ({ eventData }) => {
-  const { detailed_stats, meet_info, entries = [] } = eventData || {};
+  const [stats, setStats] = useState(null);
+  const [error, setError] = useState(null);
 
-  // Enhanced data processing using useMemo to optimize performance
-  const {
-    schoolsData,
-    townsData,
-    eventTimingData,
-    averageAgeByDivision,
-    genderDistribution,
-    eventsData,
-    divisionsData,
-    maxCounts
-  } = useMemo(() => {
-    // Process schools
-    const schoolsMap = entries.reduce((acc, entry) => {
-      if (entry.school) {
-        acc[entry.school] = (acc[entry.school] || 0) + 1;
-      }
-      return acc;
-    }, {});
+  useEffect(() => {
+    if (!eventData?.entries) return;
 
-    // Process towns/cities
-    const townsMap = entries.reduce((acc, entry) => {
-      if (entry.city) {
-        acc[entry.city] = (acc[entry.city] || 0) + 1;
-      }
-      return acc;
-    }, {});
+    try {
+      const entries = eventData.entries;
+      console.log('Processing entries:', entries.length);
 
-    // Process event timing
-    const eventTimingMap = entries.reduce((acc, entry) => {
-      if (entry.event_time) {
-        const hour = entry.event_time.split(':')[0];
-        const timeSlot = `${hour}:00`;
-        acc[timeSlot] = (acc[timeSlot] || 0) + 1;
-      }
-      return acc;
-    }, {});
-
-    // Calculate average age by division
-    const agesByDivision = entries.reduce((acc, entry) => {
-      if (entry.division && entry.age) {
-        if (!acc[entry.division]) {
-          acc[entry.division] = { sum: 0, count: 0 };
+      const statsAccumulator = entries.reduce((acc, entry) => {
+        // Track unique athletes using ANetAthleteId
+        if (entry.ANetAthleteId) acc.athletes.add(entry.ANetAthleteId);
+        
+        // Track events using Division and Distance/Meters
+        const eventName = `${entry.Division} ${entry.Distance || entry.Meters}m`;
+        if (eventName) acc.eventCounts[eventName] = (acc.eventCounts[eventName] || 0) + 1;
+        
+        // Track schools using TeamName
+        if (entry.TeamName) acc.schoolCounts[entry.TeamName] = (acc.schoolCounts[entry.TeamName] || 0) + 1;
+        
+        // Track divisions
+        if (entry.Division) {
+          acc.divisionCounts[entry.Division] = (acc.divisionCounts[entry.Division] || 0) + 1;
+          
+          // Calculate age from Birthdate if available
+          if (entry.Birthdate) {
+            try {
+              const birthDate = new Date(entry.Birthdate);
+              const today = new Date();
+              const age = today.getFullYear() - birthDate.getFullYear();
+              
+              if (!acc.divisionAges[entry.Division]) {
+                acc.divisionAges[entry.Division] = { sum: 0, count: 0 };
+              }
+              acc.divisionAges[entry.Division].sum += age;
+              acc.divisionAges[entry.Division].count += 1;
+            } catch (e) {
+              console.warn('Invalid birthdate:', entry.Birthdate);
+            }
+          }
         }
-        acc[entry.division].sum += parseInt(entry.age);
-        acc[entry.division].count += 1;
-      }
-      return acc;
-    }, {});
+        
+        // Track cities using Team City
+        if (entry["Team City"]) acc.cityCounts[entry["Team City"]] = (acc.cityCounts[entry["Team City"]] || 0) + 1;
+        
+        return acc;
+      }, {
+        athletes: new Set(),
+        eventCounts: {},
+        schoolCounts: {},
+        divisionCounts: {},
+        divisionAges: {},
+        cityCounts: {}
+      });
 
-    // Process gender distribution
-    const genderDist = entries.reduce((acc, entry) => {
-      if (entry.gender) {
-        acc[entry.gender] = (acc[entry.gender] || 0) + 1;
-      }
-      return acc;
-    }, {});
+      const eventsData = Object.entries(statsAccumulator.eventCounts)
+        .map(([label, value]) => ({ label, value }))
+        .sort((a, b) => b.value - a.value);
 
-    // Format data for charts
-    const formatDataArray = (data, limit = 5) => 
-      Object.entries(data)
+      const divisionsData = Object.entries(statsAccumulator.divisionCounts)
+        .map(([division, value]) => ({
+          label: division,
+          value,
+          secondaryLabel: statsAccumulator.divisionAges[division] 
+            ? `avg age ${(statsAccumulator.divisionAges[division].sum / statsAccumulator.divisionAges[division].count).toFixed(1)}`
+            : null
+        }))
+        .sort((a, b) => b.value - a.value);
+
+      const schoolsData = Object.entries(statsAccumulator.schoolCounts)
         .map(([label, value]) => ({ label, value }))
         .sort((a, b) => b.value - a.value)
-        .slice(0, limit);
+        .slice(0, 5);
 
-    const eventsArray = Object.entries(detailed_stats?.entries_by_event || {})
-      .map(([event, count]) => ({
-        label: event,
-        value: count
-      }))
-      .sort((a, b) => b.value - a.value);
+      const citiesData = Object.entries(statsAccumulator.cityCounts)
+        .map(([label, value]) => ({ label, value }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 5);
 
-    const divisionsArray = Object.entries(detailed_stats?.entries_by_division || {})
-      .map(([division, count]) => ({
-        label: division,
-        value: count,
-        secondaryLabel: agesByDivision[division] 
-          ? `avg age ${(agesByDivision[division].sum / agesByDivision[division].count).toFixed(1)}`
-          : null
-      }))
-      .sort((a, b) => b.value - a.value);
+      const maxCounts = {
+        events: Math.max(...eventsData.map(d => d.value)),
+        divisions: Math.max(...divisionsData.map(d => d.value)),
+        schools: Math.max(...schoolsData.map(d => d.value)),
+        cities: Math.max(...citiesData.map(d => d.value))
+      };
 
-    // Find maximum values
-    const maxCounts = {
-      events: Math.max(...eventsArray.map(d => d.value)),
-      divisions: Math.max(...divisionsArray.map(d => d.value)),
-      schools: Math.max(...Object.values(schoolsMap)),
-      towns: Math.max(...Object.values(townsMap)),
-      timing: Math.max(...Object.values(eventTimingMap))
-    };
-
-    return {
-      schoolsData: formatDataArray(schoolsMap),
-      townsData: formatDataArray(townsMap),
-      eventTimingData: formatDataArray(eventTimingMap),
-      averageAgeByDivision: agesByDivision,
-      genderDistribution: genderDist,
-      eventsData: eventsArray,
-      divisionsData: divisionsArray,
-      maxCounts
-    };
-  }, [entries, detailed_stats]);
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return 'N/A';
-    if (dateStr.length === 8) {
-      const year = dateStr.substring(0, 4);
-      const month = dateStr.substring(4, 6);
-      const day = dateStr.substring(6, 8);
-      return `${month}/${day}/${year}`;
+      setStats({
+        totalAthletes: statsAccumulator.athletes.size,
+        totalEntries: entries.length,
+        eventsCount: Object.keys(statsAccumulator.eventCounts).length,
+        schoolsCount: Object.keys(statsAccumulator.schoolCounts).length,
+        eventsData,
+        divisionsData,
+        schoolsData,
+        citiesData,
+        maxCounts
+      });
+      setError(null);
+    } catch (error) {
+      console.error('Error processing data:', error);
+      setError(error.message);
+      setStats(null);
     }
-    return dateStr;
-  };
+  }, [eventData?.entries]);
+
+  if (error) {
+    return <div className="text-red-500">Error loading statistics: {error}</div>;
+  }
+
+  if (!stats) {
+    return <div className="text-white">Loading statistics...</div>;
+  }
 
   return (
     <div className="space-y-6">
-      {/* Overview Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatsCard
           icon={Users}
           title="Total Athletes"
-          value={detailed_stats?.total_athletes || 0}
+          value={stats.totalAthletes}
           description="Unique participants"
         />
         <StatsCard
           icon={Trophy}
           title="Total Entries"
-          value={detailed_stats?.total_entries || 0}
+          value={stats.totalEntries}
           description="Across all events"
         />
         <StatsCard
           icon={Target}
           title="Events"
-          value={detailed_stats?.events_count || 0}
+          value={stats.eventsCount}
           description="Different competitions"
         />
         <StatsCard
           icon={School}
           title="Schools"
-          value={schoolsData.length || 0}
+          value={stats.schoolsCount}
           description="Participating institutions"
         />
       </div>
 
-      {/* Meet Information */}
-      <Card className="bg-gray-900/50 backdrop-blur-sm border border-gray-800/50">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-blue-400" />
-            Meet Information
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-4">
-            <div>
-              <p className="text-sm font-medium text-gray-400">Meet Name</p>
-              <p className="mt-1 text-white">{meet_info?.name || 'N/A'}</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-400">Date</p>
-              <p className="mt-1 text-white">{formatDate(meet_info?.meet_date)}</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-400">Location</p>
-              <p className="mt-1 text-white">{meet_info?.location || 'N/A'}</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-400">Host</p>
-              <p className="mt-1 text-white">{meet_info?.host || 'N/A'}</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-400">Gender Distribution</p>
-              <p className="mt-1 text-white">
-                {Object.entries(genderDistribution)
-                  .map(([gender, count]) => `${gender}: ${count}`)
-                  .join(' / ') || 'N/A'}
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Two Column Layout for Distribution Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Events Distribution */}
         <Card className="bg-gray-900/50 backdrop-blur-sm border border-gray-800/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -240,11 +194,10 @@ const DetailsTab = ({ eventData }) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <BarGraph data={eventsData} maxValue={maxCounts.events} />
+            <BarGraph data={stats.eventsData} maxValue={stats.maxCounts.events} />
           </CardContent>
         </Card>
 
-        {/* Divisions Distribution */}
         <Card className="bg-gray-900/50 backdrop-blur-sm border border-gray-800/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -253,11 +206,10 @@ const DetailsTab = ({ eventData }) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <BarGraph data={divisionsData} maxValue={maxCounts.divisions} />
+            <BarGraph data={stats.divisionsData} maxValue={stats.maxCounts.divisions} />
           </CardContent>
         </Card>
 
-        {/* Schools Distribution */}
         <Card className="bg-gray-900/50 backdrop-blur-sm border border-gray-800/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -266,11 +218,10 @@ const DetailsTab = ({ eventData }) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <BarGraph data={schoolsData} maxValue={maxCounts.schools} />
+            <BarGraph data={stats.schoolsData} maxValue={stats.maxCounts.schools} />
           </CardContent>
         </Card>
 
-        {/* Towns Distribution */}
         <Card className="bg-gray-900/50 backdrop-blur-sm border border-gray-800/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -279,20 +230,7 @@ const DetailsTab = ({ eventData }) => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <BarGraph data={townsData} maxValue={maxCounts.towns} />
-          </CardContent>
-        </Card>
-
-        {/* Event Timing Distribution */}
-        <Card className="bg-gray-900/50 backdrop-blur-sm border border-gray-800/50">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-blue-400" />
-              Event Timing Distribution
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <BarGraph data={eventTimingData} maxValue={maxCounts.timing} />
+            <BarGraph data={stats.citiesData} maxValue={stats.maxCounts.cities} />
           </CardContent>
         </Card>
       </div>

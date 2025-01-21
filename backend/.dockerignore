@@ -1,0 +1,14 @@
+# Exclude node modules (will be installed in container)
+node_modules
+
+# Exclude development files
+.git
+.gitignore
+.env
+*.md
+.DS_Store
+
+# Don't exclude these important directories
+!bib_detection/
+!package.json
+!package-lock.json

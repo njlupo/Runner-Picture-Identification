@@ -1,0 +1,16 @@
+steps:
+  # Build the container image
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', 'gcr.io/bib-identification/athlete-photo-backend', '.']
+    timeout: '1200s'
+
+  # Push the container image to Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/bib-identification/athlete-photo-backend']
+
+timeout: '1800s'
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+images:
+  - 'gcr.io/bib-identification/athlete-photo-backend'
