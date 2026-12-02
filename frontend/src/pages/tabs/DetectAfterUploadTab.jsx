@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ImageIcon, Upload, Loader2, X, CheckCircle2, Edit2, Save } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { API_URL } from "@/lib/config";
 
 // Constants
 const FILE_SIZE_LIMIT = 10 * 1024 * 1024; // 10MB
 const ALLOWED_FILE_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
-const API_BASE_URL = 'https://athlete-photo-backend-208677157472.us-central1.run.app/api';
+const API_BASE_URL = `${API_URL}/api`;
 
 // Extracted Components
 const LoadingState = () => (
@@ -300,11 +301,25 @@ const DetectAfterUploadTab = ({ eventData }) => {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(JSON.parse(errorText).error || 'Failed to start bib detection');
+        let body = {};
+        try { body = JSON.parse(errorText); } catch { /* non-JSON error page */ }
+        const msg = body.error || `Failed to start bib detection (HTTP ${response.status})`;
+        throw new Error(body.details ? `${msg}: ${body.details}` : msg);
       }
 
-      await response.json();
-      setDetectionStatus('Bib detection completed successfully!');
+      const result = await response.json();
+      const failedImages = Object.entries(result.detection_results || {})
+        .filter(([, r]) => r.error);
+      const failedBatches = result.batch_errors || [];
+      if (failedImages.length || failedBatches.length) {
+        console.warn('Bib detection partial failures:', { failedImages, failedBatches });
+        setDetectionStatus(
+          `Bib detection finished with problems: ${failedImages.length} image(s) and ` +
+          `${failedBatches.length} batch(es) failed — see browser console for details.`
+        );
+      } else {
+        setDetectionStatus('Bib detection completed successfully!');
+      }
     } catch (err) {
       console.error('Detection error:', err);
       setError(`Detection error: ${err.message}`);

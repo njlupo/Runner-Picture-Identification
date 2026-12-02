@@ -7,6 +7,7 @@ import admin from 'firebase-admin';
 import fs from 'fs/promises';
 import os from 'os';
 import { linkPhotosToAthletes } from './photo_athlete_linker.js';
+import '../config/firebase.js'; // ensure firebase-admin is initialized before use
 
 const router = express.Router();
 const __filename = fileURLToPath(import.meta.url);
@@ -14,6 +15,8 @@ const __dirname = path.dirname(__filename);
 
 // Resolve Python scripts directory path
 const PYTHON_SCRIPTS_DIR = path.join(__dirname, '..', '..', 'bib_detection');
+// `python` doesn't exist on macOS by default; allow override via PYTHON_BIN
+const PYTHON_BIN = process.env.PYTHON_BIN || 'python3';
 
 // Firebase initialization
 const bucket = admin.storage().bucket();
@@ -35,9 +38,9 @@ async function verifyPythonScripts() {
 }
 
 // Verify scripts on module load
+// (log only — a missing script should break bib detection, not the whole API)
 verifyPythonScripts().catch(error => {
-  console.error('Error verifying Python scripts:', error);
-  process.exit(1);
+  console.error('Error verifying Python scripts (bib detection will fail):', error.message);
 });
 
 // Generate temporary file path
@@ -220,6 +223,7 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     // Process in batches
     const BATCH_SIZE = 50;
     let allResults = {};
+    const batchErrors = []; // surfaced to the client so failures aren't silent
     let allLinkingResults = {
       total_processed: 0,
       successful_links: 0,
@@ -267,11 +271,11 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
         console.log('Executing Python script:', pythonScriptPath);
         
         const result = await new Promise((resolve, reject) => {
-          const pythonProcess = spawn('python', [
+          const pythonProcess = spawn(PYTHON_BIN, [
             pythonScriptPath,
             '--meet-id', meetId,
             '--data-file', tempFilePath
-          ]);
+          ], { cwd: PYTHON_SCRIPTS_DIR });
 
           let dataString = '';
           let errorString = '';
@@ -324,6 +328,7 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
         
       } catch (error) {
         console.error('Error processing batch:', error);
+        batchErrors.push({ batch_size: imageData.length, error: error.message });
         if (tempFilePath) {
           await cleanupTemp(tempFilePath);
           tempFilePath = null;
@@ -335,7 +340,10 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
     if (Object.keys(allResults).length === 0) {
       return res.status(500).json({
         error: 'Processing failed for all images',
-        details: 'No successful results were generated'
+        details: batchErrors.length
+          ? batchErrors.map(e => e.error).join('\n---\n')
+          : 'No images were processed',
+        batch_errors: batchErrors
       });
     }
 
@@ -345,7 +353,8 @@ router.post('/api/meet/:id/detect-bibs', async (req, res) => {
       meet_id: meetId,
       detection_results: allResults,
       linking_results: allLinkingResults,
-      total_processed: Object.keys(allResults).length
+      total_processed: Object.keys(allResults).length,
+      batch_errors: batchErrors
     });
 
   } catch (error) {

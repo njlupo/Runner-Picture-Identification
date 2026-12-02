@@ -1,4 +1,5 @@
-const API_BASE_URL = 'https://athlete-photo-backend-208677157472.us-central1.run.app/api';
+import { API_URL } from "@/lib/config";
+const API_BASE_URL = `${API_URL}/api`;
 
 export const searchAthletes = async (searchParams) => {
   try {

@@ -25,14 +25,22 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        const userDoc = await getDoc(doc(db, 'users', user.uid));
-        const userData = userDoc.data();
-        setUser({ ...user, isAdmin: userData?.isAdmin || false });
-      } else {
-        setUser(null);
+      try {
+        if (user) {
+          let isAdmin = false;
+          try {
+            const userDoc = await getDoc(doc(db, 'users', user.uid));
+            isAdmin = userDoc.data()?.isAdmin || false;
+          } catch (err) {
+            console.error('Failed to load user profile:', err);
+          }
+          setUser({ ...user, isAdmin });
+        } else {
+          setUser(null);
+        }
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => unsubscribe();

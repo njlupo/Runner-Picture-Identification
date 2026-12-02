@@ -10,10 +10,11 @@ import PhotosTab from './tabs/PhotosTab';
 import DetailsTab from './tabs/DetailsTab';
 import EditPictureDataTab from './tabs/EditPictureData';
 import DetectAfterUploadTab from './tabs/DetectAfterUploadTab';
+import { API_URL } from "@/lib/config";
 // import TestTab from './tabs/testtab';
 
 // Constants
-const BACKEND_URL = 'https://athlete-photo-backend-208677157472.us-central1.run.app'; // Or use import.meta.env.VITE_BACKEND_URL if configured
+const BACKEND_URL = `${API_URL}`;
 
 // Utility functions
 const formatDateString = (dateStr) => {

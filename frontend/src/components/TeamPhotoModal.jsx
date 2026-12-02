@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { UserCircle, X, ChevronLeft } from "lucide-react";
+import { API_URL } from "@/lib/config";
 
 const TeamPhotoModal = ({ 
   isOpen, 
@@ -25,7 +26,7 @@ const TeamPhotoModal = ({
       const profiles = {};
       for (const athlete of photo.athletes) {
         try {
-          const response = await fetch('https://athlete-photo-backend-208677157472.us-central1.run.app/api/athletes/search', {
+          const response = await fetch(`${API_URL}/api/athletes/search`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

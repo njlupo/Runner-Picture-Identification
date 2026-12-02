@@ -62,8 +62,10 @@ class BibDetectionRouter:
             return image_path, detected_numbers, confidence_scores
             
         except Exception as e:
+            # Re-raise so the batch collector records it under 'error' instead of
+            # reporting it as "no bibs found"
             self.logger.error(f"Error processing {image_path}: {str(e)}")
-            return image_path, [], {}
+            raise
 
     def process_image_batch(self, images: List[Dict]) -> Dict[str, Dict]:
         """Process multiple images in parallel batch."""

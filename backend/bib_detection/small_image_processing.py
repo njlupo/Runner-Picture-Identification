@@ -27,7 +27,7 @@ class BibNumberDetector:
             show_log=False,
             det_db_thresh=0.2,
             det_db_box_thresh=0.2,
-            rec_model_dir='ch_PP-OCRv3_rec',
+            rec_model_dir=str(Path(__file__).resolve().parent / 'ch_PP-OCRv3_rec'),
             det_limit_side_len=960,
             cpu_threads=2
         )

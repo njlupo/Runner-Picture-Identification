@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2, AlertCircle, Edit2, Save, X, Plus, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { API_URL } from "@/lib/config";
 
 const EditPictureDataTab = ({ eventData }) => {
   const [photos, setPhotos] = useState([]);
@@ -24,13 +25,13 @@ const EditPictureDataTab = ({ eventData }) => {
     try {
       console.log('Fetching photos and metadata for event:', eventData.id);
       
-      const photosResponse = await fetch(`https://athlete-photo-backend-208677157472.us-central1.run.app/api/meet/${eventData.id}/photos`);
+      const photosResponse = await fetch(`${API_URL}/api/meet/${eventData.id}/photos`);
       if (!photosResponse.ok) {
         throw new Error('Failed to fetch photos');
       }
       const photosData = await photosResponse.json();
       
-      const metadataResponse = await fetch(`https://athlete-photo-backend-208677157472.us-central1.run.app/api/metadata/${eventData.id}`);
+      const metadataResponse = await fetch(`${API_URL}/api/metadata/${eventData.id}`);
       const metadataData = await metadataResponse.json();
 
       const combinedData = photosData.map(photo => {
@@ -80,7 +81,7 @@ const EditPictureDataTab = ({ eventData }) => {
   
       // First, delete the photo's metadata and clean up athlete references
       const response = await fetch(
-        `https://athlete-photo-backend-208677157472.us-central1.run.app/api/metadata/${eventData.id}/${photo.id}`,
+        `${API_URL}/api/metadata/${eventData.id}/${photo.id}`,
         {
           method: 'DELETE',
           headers: {
@@ -176,7 +177,7 @@ const EditPictureDataTab = ({ eventData }) => {
   
       // Use the photo's ID from metadata consistently
       const response = await fetch(
-        `https://athlete-photo-backend-208677157472.us-central1.run.app/api/metadata/${eventData.id}/${photo.id}`, // Use photo.id instead of metadata.id
+        `${API_URL}/api/metadata/${eventData.id}/${photo.id}`, // Use photo.id instead of metadata.id
         {
           method: 'PUT',
           headers: {
@@ -275,7 +276,7 @@ const saveNewBib = async (photoIndex) => {
 
     // Use photo.id consistently for the endpoint
     const response = await fetch(
-      `https://athlete-photo-backend-208677157472.us-central1.run.app/api/metadata/${eventData.id}/${photo.id}`,
+      `${API_URL}/api/metadata/${eventData.id}/${photo.id}`,
       {
         method: 'PUT',
         headers: {
@@ -330,7 +331,7 @@ const saveNewBib = async (photoIndex) => {
       }
 
       const response = await fetch(
-        `https://athlete-photo-backend-208677157472.us-central1.run.app/api/metadata/${eventData.id}/${photo.metadata.id}`,
+        `${API_URL}/api/metadata/${eventData.id}/${photo.metadata.id}`,
         {
           method: 'PUT',
           headers: {
@@ -378,7 +379,7 @@ const saveNewBib = async (photoIndex) => {
       };
 
       const response = await fetch(
-        `https://athlete-photo-backend-208677157472.us-central1.run.app/api/metadata/${eventData.id}/${photo.metadata.id}`,
+        `${API_URL}/api/metadata/${eventData.id}/${photo.metadata.id}`,
         {
           method: 'PUT',
           headers: {

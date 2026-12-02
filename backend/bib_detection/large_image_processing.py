@@ -1,4 +1,5 @@
 import numpy as np
+from pathlib import Path
 import cv2
 from paddleocr import PaddleOCR
 import re
@@ -14,7 +15,7 @@ class BibNumberDetector:
             show_log=False,
             det_db_thresh=0.15,
             det_db_box_thresh=0.15,
-            rec_model_dir='ch_PP-OCRv3_rec',
+            rec_model_dir=str(Path(__file__).resolve().parent / 'ch_PP-OCRv3_rec'),
             det_limit_side_len=2880,
             use_gpu=False
         )

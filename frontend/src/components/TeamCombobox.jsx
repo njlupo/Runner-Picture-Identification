@@ -14,6 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "./ui/popover";
+import { API_URL } from "@/lib/config";
 
 const TeamCombobox = ({ value, onChange }) => {
   const [open, setOpen] = useState(false);
@@ -27,7 +28,7 @@ const TeamCombobox = ({ value, onChange }) => {
       try {
         console.log('Fetching teams...');
         setLoading(true);
-        const response = await fetch('https://athlete-photo-backend-208677157472.us-central1.run.app/api/athletes/teams');
+        const response = await fetch(`${API_URL}/api/athletes/teams`);
         console.log('Response status:', response.status);
         
         if (!response.ok) throw new Error('Failed to fetch teams');

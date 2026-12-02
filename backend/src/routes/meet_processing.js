@@ -6,6 +6,7 @@ import path from 'path';
 import os from 'os';
 import admin from 'firebase-admin';
 import dotenv from 'dotenv';
+import { serviceAccountPath } from '../config/firebase.js';
 
 dotenv.config();
 
@@ -44,7 +45,7 @@ class MeetDataHandler {
     
     // Initialize Firebase if not already initialized
     if (!admin.apps.length) {
-      const credPath = path.join(process.cwd(), 'bib-identification-firebase-adminsdk-uphui-70219c093a.json');
+      const credPath = serviceAccountPath;
       if (!fs.existsSync(credPath)) {
         throw new Error('Firebase credentials not found');
       }

@@ -7,9 +7,10 @@ import {
   Timer, TrendingUp, AlertCircle, UserCheck, UserX, User
 } from 'lucide-react';
 import Papa from 'papaparse';
+import { API_URL } from "@/lib/config";
 
 // Backend URL (same as in CSVTable)
-const BACKEND_URL = 'https://athlete-photo-backend-208677157472.us-central1.run.app';
+const BACKEND_URL = `${API_URL}`;
 
 // Stats card component for displaying key metrics
 const StatsCard = ({ icon: Icon, title, value, description }) => (

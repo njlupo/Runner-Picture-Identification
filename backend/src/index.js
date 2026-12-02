@@ -1,3 +1,4 @@
+import './config/firebase.js'; // loads backend/.env and initializes firebase-admin first
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -17,9 +18,11 @@ const app = express();
 
 // In index.js
 const corsOptions = {
-  origin: process.env.NODE_ENV === 'production' 
-    ? ['https://your-frontend-domain.com']
+  // CORS_ORIGINS: comma-separated allow-list for production; anything goes locally
+  origin: process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(',').map(o => o.trim())
     : true,
+  credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
   exposedHeaders: ['Content-Disposition', 'Content-Type'],
@@ -40,12 +43,6 @@ app.get('/health', (req, res) => {
   res.json({ status: 'OK' });
 });
 
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE');
-  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  next();
-});
 
 // Routes
 app.use('/api/athletes', athletesRouter);
@@ -69,7 +66,7 @@ app.use((err, req, res, next) => {
 });
 
 // Start server
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 8080;
 
 try {
   app.listen(PORT, () => {

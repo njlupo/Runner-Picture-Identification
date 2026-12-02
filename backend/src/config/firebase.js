@@ -3,13 +3,15 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import dotenv from 'dotenv';
 
-dotenv.config();
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Adjust this path to point to your Firebase admin SDK file
-const serviceAccountPath = join(process.cwd(), 'bib-identification-firebase-adminsdk-uphui-70219c093a.json');
+// Resolve everything relative to backend/, not the directory node was started from
+export const BACKEND_DIR = join(__dirname, '..', '..');
+dotenv.config({ path: join(BACKEND_DIR, '.env') });
+
+export const serviceAccountPath = process.env.GOOGLE_APPLICATION_CREDENTIALS
+  || join(BACKEND_DIR, 'bib-identification-firebase-adminsdk-uphui-70219c093a.json');
 
 try {
   if (!admin.apps.length) {
