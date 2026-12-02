@@ -37,7 +37,10 @@ class BibDetectionRouter:
         self.small_detector = SmallImageDetector()
         self.large_detector = LargeImageDetector()
         self.size_threshold = 5000000  # 5MB threshold
-        self.max_workers = 4  # For parallel processing
+        # Must stay 1: all threads would share ONE PaddleOCR predictor, which is not
+        # thread-safe (causes "Broadcast dimension mismatch" errors and silently
+        # missed bibs). Paddle already uses multiple CPU threads internally.
+        self.max_workers = 1
 
     def get_image_size(self, image_data: bytes) -> int:
         """Get the size of image data in bytes."""

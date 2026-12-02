@@ -15,8 +15,11 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# requirements.lock.txt pins every package (incl. transitive) so pip doesn't
+# spend 20+ minutes backtracking. Regenerate it when requirements.txt changes.
+COPY requirements.lock.txt .
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir --no-deps -r requirements.lock.txt
 
 # Node deps
 COPY package.json package-lock.json ./
