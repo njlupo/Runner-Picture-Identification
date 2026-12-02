@@ -1,4 +1,5 @@
 import express from 'express';
+import { requireAdmin } from '../middleware/auth.js';
 import { db, storage } from '../config/firebase.js';
 
 const router = express.Router();
@@ -110,7 +111,7 @@ async function deleteMeet(meetId) {
   }
 }
 
-router.delete('/:meetId', async (req, res) => {
+router.delete('/:meetId', requireAdmin, async (req, res) => {
   try {
     const { meetId } = req.params;
     await deleteMeet(meetId);

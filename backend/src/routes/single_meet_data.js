@@ -1,4 +1,5 @@
 import express from 'express';
+import { requireAdmin } from '../middleware/auth.js';
 import { db, storage } from '../config/firebase.js';
 import multer from 'multer';
 import { v4 as uuidv4 } from 'uuid';
@@ -128,7 +129,7 @@ router.get('/:meetId/photos', async (req, res) => {
 });
 
 // Upload photos
-router.post('/:meetId/photos', upload.array('photos'), async (req, res) => {
+router.post('/:meetId/photos', requireAdmin, upload.array('photos'), async (req, res) => {
   try {
     const { meetId } = req.params;
     const uploadedFiles = req.files;
@@ -293,7 +294,7 @@ router.get('/:meetId/csv', async (req, res) => {
   }
 });
 // Add route to refresh CSV URL if needed
-router.post('/:meetId/refresh-csv-url', async (req, res) => {
+router.post('/:meetId/refresh-csv-url', requireAdmin, async (req, res) => {
   try {
     const { meetId } = req.params;
     

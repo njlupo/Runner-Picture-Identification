@@ -27,6 +27,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { API_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 
 const formatMeetDate = (dateStr) => {
   if (!dateStr || dateStr.length !== 7) return "";
@@ -343,7 +344,7 @@ const PhotoSearch = () => {
       
       console.log('Sending search request with params:', searchParams);
   
-      const response = await fetch(`${API_URL}/api/athletes/search`, {
+      const response = await apiFetch(`${API_URL}/api/athletes/search`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -398,7 +399,7 @@ const PhotoSearch = () => {
     }
     
     try {
-      const response = await fetch(`${API_URL}/api/athletes/search`, {
+      const response = await apiFetch(`${API_URL}/api/athletes/search`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

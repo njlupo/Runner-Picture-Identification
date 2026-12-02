@@ -11,6 +11,7 @@ import DetailsTab from './tabs/DetailsTab';
 import EditPictureDataTab from './tabs/EditPictureData';
 import DetectAfterUploadTab from './tabs/DetectAfterUploadTab';
 import { API_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 // import TestTab from './tabs/testtab';
 
 // Constants
@@ -146,7 +147,7 @@ const EventDetails = () => {
         const encodedId = encodeURIComponent(id);
         console.log('Fetching data for meet:', encodedId);
         
-        const response = await fetch(`${BACKEND_URL}/api/meet/${encodedId}`, {
+        const response = await apiFetch(`${BACKEND_URL}/api/meet/${encodedId}`, {
           headers: {
             'Accept': 'application/json',
             'Content-Type': 'application/json',

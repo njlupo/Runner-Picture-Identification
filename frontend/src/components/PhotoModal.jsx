@@ -8,6 +8,7 @@ import {
 import { X, UserCircle, Calendar, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { API_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 
 const PhotoModal = ({ 
   isOpen, 
@@ -29,7 +30,7 @@ const PhotoModal = ({
       const profiles = {};
       for (const athlete of athletes) {
         try {
-          const response = await fetch(`${API_URL}/api/athletes/search`, {
+          const response = await apiFetch(`${API_URL}/api/athletes/search`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

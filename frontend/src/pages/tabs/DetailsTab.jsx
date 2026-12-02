@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import Papa from 'papaparse';
 import { API_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 
 // Backend URL (same as in CSVTable)
 const BACKEND_URL = `${API_URL}`;
@@ -598,7 +599,7 @@ const DetailsTab = ({ eventData }) => {
         setLoading(true);
         console.log('Fetching CSV for meet:', eventData.id);
         
-        const response = await fetch(`${BACKEND_URL}/api/meet/${eventData.id}/csv`, {
+        const response = await apiFetch(`${BACKEND_URL}/api/meet/${eventData.id}/csv`, {
           headers: {
             'Accept': 'text/csv',
           }

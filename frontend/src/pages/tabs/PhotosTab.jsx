@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { ImageIcon, Upload, Loader2, X, CheckCircle2, Edit2, Save } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { API_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 
 const PhotosTab = ({ eventData }) => {
   const [photos, setPhotos] = useState([]);
@@ -29,7 +30,7 @@ const PhotosTab = ({ eventData }) => {
       setIsLoading(true);
       setError(null);
       
-      const response = await fetch(`${API_URL}/api/meet/${eventData.id}/photos`);
+      const response = await apiFetch(`${API_URL}/api/meet/${eventData.id}/photos`);
       const data = await response.json();
       
       if (!response.ok) {
@@ -167,7 +168,7 @@ const PhotosTab = ({ eventData }) => {
       setUploadStatus(`Uploading ${selectedFiles.length} files...`);
       setUploadProgress(50);
 
-      const response = await fetch(`${API_URL}/api/meet/${eventData.id}/photos`, {
+      const response = await apiFetch(`${API_URL}/api/meet/${eventData.id}/photos`, {
         method: 'POST',
         body: formData
       });

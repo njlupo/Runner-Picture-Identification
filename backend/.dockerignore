@@ -1,0 +1,18 @@
+# Never bake credentials or local env into the image
+*.json
+!package.json
+!package-lock.json
+.env
+.env.*
+node_modules
+.venv
+*.log
+# Not used by the Node API / OCR worker
+app.py
+athlete_photo_lookup.py
+utils/
+ch_PP-OCRv3_det/
+ch_PP-OCRv3_rec/
+ch_ppocr_mobile_v2.0_cls/
+bib_detection/main_bib.py
+bib_detection/optimized_main_bib.py

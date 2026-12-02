@@ -8,6 +8,7 @@ import PhotoCards from './PhotoCards';
 import ProfileBanner from './profileComponents/ProfileBanner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { API_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 
 const YourPhotos = ({ showOnlyBanner = false, showOnlyContent = false }) => {
   const { user } = useContext(AuthContext);
@@ -47,7 +48,7 @@ const YourPhotos = ({ showOnlyBanner = false, showOnlyContent = false }) => {
           team_name: team
         };
 
-        const response = await fetch(`${API_URL}/api/athletes/search`, {
+        const response = await apiFetch(`${API_URL}/api/athletes/search`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

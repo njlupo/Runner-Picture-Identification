@@ -1,4 +1,5 @@
 import express from 'express';
+import { requireAdmin } from '../middleware/auth.js';
 import { db, storage } from '../config/firebase.js';
 import { deleteMeet } from './meet_delete.js';
 
@@ -64,7 +65,7 @@ router.get('/', async (req, res) => {
 });
 
 // DELETE a meet
-router.delete('/:meetId', async (req, res) => {
+router.delete('/:meetId', requireAdmin, async (req, res) => {
   try {
     const { meetId } = req.params;
     console.log(`Received delete request for meet ID: ${meetId}`);

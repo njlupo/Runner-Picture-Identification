@@ -4,6 +4,7 @@ import Header from '../components/Header';
 import { Button } from '../components/ui/button';
 import { Upload, Plus, X, Loader, Trash2, Search, Camera } from 'lucide-react';
 import { API_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 
 const formatDate = (dateStr) => {
   if (!dateStr?.length === 8) return 'N/A';
@@ -140,7 +141,7 @@ const AdminPortal = () => {
   const fetchMeetsAndPhotos = async () => {
     try {
       setIsLoading(true);
-      const response = await fetch(`${API_URL}/api/meets`);
+      const response = await apiFetch(`${API_URL}/api/meets`);
       if (!response.ok) throw new Error('Failed to fetch meets');
       const data = await response.json();
 
@@ -148,7 +149,7 @@ const AdminPortal = () => {
       const meetsWithPhotos = await Promise.all(
         data.map(async (meet) => {
           try {
-            const photosResponse = await fetch(`${API_URL}/api/meet/${meet.id}/photos`);
+            const photosResponse = await apiFetch(`${API_URL}/api/meet/${meet.id}/photos`);
             if (!photosResponse.ok) throw new Error('Failed to fetch photos');
             const photos = await photosResponse.json();
             return { ...meet, photos };
@@ -197,7 +198,7 @@ const AdminPortal = () => {
       formData.append('meetDate', meetDate);
       
       // Update the URL to point to the Express server
-      const response = await fetch(`${API_URL}/api/process-meet`, {
+      const response = await apiFetch(`${API_URL}/api/process-meet`, {
         method: 'POST',
         body: formData,
       });
@@ -249,7 +250,7 @@ const AdminPortal = () => {
     try {
       setDeleteInProgress(meetId);
       
-      const response = await fetch(`${API_URL}/api/meets/${meetId}`, {
+      const response = await apiFetch(`${API_URL}/api/meets/${meetId}`, {
         method: 'DELETE'
       });
 

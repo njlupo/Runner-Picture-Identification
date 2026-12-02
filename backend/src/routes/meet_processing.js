@@ -1,4 +1,5 @@
 import express from 'express';
+import { requireAdmin } from '../middleware/auth.js';
 import multer from 'multer';
 import { parse } from 'csv-parse';
 import fs from 'fs';
@@ -7,6 +8,7 @@ import os from 'os';
 import admin from 'firebase-admin';
 import dotenv from 'dotenv';
 import { serviceAccountPath } from '../config/firebase.js';
+import { normalizeBib } from '../lib/bib.js';
 
 dotenv.config();
 
@@ -45,13 +47,11 @@ class MeetDataHandler {
     
     // Initialize Firebase if not already initialized
     if (!admin.apps.length) {
-      const credPath = serviceAccountPath;
-      if (!fs.existsSync(credPath)) {
-        throw new Error('Firebase credentials not found');
-      }
-      
+      // Normally already initialized by config/firebase.js
       admin.initializeApp({
-        credential: admin.credential.cert(credPath),
+        credential: fs.existsSync(serviceAccountPath)
+          ? admin.credential.cert(serviceAccountPath)
+          : admin.credential.applicationDefault(),
         storageBucket: process.env.FIREBASE_STORAGE_BUCKET
       });
     }
@@ -61,7 +61,8 @@ class MeetDataHandler {
   }
 
   _generateMeetId() {
-    return `${this.meetName.toLowerCase().replace(/\s+/g, '_')}_${this.meetDate}`;
+    // '/' would split the Firestore document path, so it can't be in an ID
+    return `${this.meetName.toLowerCase().replace(/\s+/g, '_').replace(/\//g, '-')}_${this.meetDate}`;
   }
 
   _safeConvert(value) {
@@ -131,7 +132,7 @@ class MeetDataHandler {
         grade: this._safeConvert(row.Grade),
         gender: this._safeConvert(row.Gender),
         birthdate: this._safeConvert(row.Birthdate),
-        competition_number: this._safeConvert(competitionNumber),
+        competition_number: normalizeBib(competitionNumber),
         registration_number: this._safeConvert(row['Reg Number'])
       },
       team: {
@@ -211,8 +212,12 @@ class MeetDataHandler {
     let count = 0;
     
     for (const entry of entries) {
-      // Use competition number as part of the entry ID
-      const entryId = `${entry.athlete.competition_number}_${Date.now()}_${count}`;
+      // Deterministic ID (bib + event) so re-uploading the same CSV overwrites
+      // entries instead of creating duplicates
+      const slug = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const eventKey = [entry.event.division, entry.event.distance || entry.event.meters]
+        .map(slug).filter(Boolean).join('_') || 'entry';
+      const entryId = `${entry.athlete.competition_number}_${eventKey}`;
       const entryRef = this.db
         .collection('meet_data_collection')
         .doc(this.meetId)
@@ -332,7 +337,7 @@ class MeetDataHandler {
 }
 
 // Route handler
-router.post('/process-meet', upload.single('file'), async (req, res) => {
+router.post('/process-meet', requireAdmin, upload.single('file'), async (req, res) => {
   console.log('Received request');
   
   try {

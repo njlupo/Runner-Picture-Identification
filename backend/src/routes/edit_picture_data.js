@@ -1,4 +1,5 @@
 import express from 'express';
+import { requireAdmin } from '../middleware/auth.js';
 import { db, storage } from '../config/firebase.js';
 
 const router = express.Router();
@@ -109,7 +110,7 @@ router.get('/:meetId', async (req, res) => {
 });
 
 // Update/create picture metadata
-router.put('/:meetId/:imageId', async (req, res) => {
+router.put('/:meetId/:imageId', requireAdmin, async (req, res) => {
   try {
     const { meetId, imageId } = req.params;
     const updateData = req.body;
@@ -162,7 +163,7 @@ router.put('/:meetId/:imageId', async (req, res) => {
 
 // Delete picture and its metadata
 
-router.delete('/:meetId/:imageId', async (req, res) => {
+router.delete('/:meetId/:imageId', requireAdmin, async (req, res) => {
   try {
     const { meetId, imageId } = req.params;
     const { storagePath, photoId, detections } = req.body;

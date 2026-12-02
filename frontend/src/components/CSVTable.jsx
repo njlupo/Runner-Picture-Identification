@@ -3,6 +3,7 @@ import Papa from 'papaparse';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader } from 'lucide-react';
 import { API_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 
 const BACKEND_URL = `${API_URL}`
 const CSVTable = ({ eventData }) => {
@@ -24,7 +25,7 @@ const CSVTable = ({ eventData }) => {
         console.log('Fetching CSV for meet:', eventData.id);
         console.log('Storage info:', eventData.storage);
         
-        const response = await fetch(`${BACKEND_URL}/api/meet/${eventData.id}/csv`, {
+        const response = await apiFetch(`${BACKEND_URL}/api/meet/${eventData.id}/csv`, {
           headers: {
             'Accept': 'text/csv',
           }

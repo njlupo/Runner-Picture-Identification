@@ -1,6 +1,8 @@
 // photo_athlete_linker.js
 import express from 'express';
+import { requireAdmin } from '../middleware/auth.js';
 import { db } from '../config/firebase.js';
+import { normalizeBib, bibLookupCandidates } from '../lib/bib.js';
 import admin from 'firebase-admin';
 
 async function sanitizeTeamName(teamName) {
@@ -141,6 +143,7 @@ async function updateAthletePhotoHistory(teamName, athleteDocId, photoData) {
 async function findAthleteByBibInMeet(meetId, bibNumber) {
   try {
     console.log(`Looking for athlete with bib ${bibNumber} in meet ${meetId}`);
+    if (!normalizeBib(bibNumber)) return null;
     
     // Get the entry from meet_data_collection
     const entriesRef = db.collection('meet_data_collection')
@@ -148,7 +151,8 @@ async function findAthleteByBibInMeet(meetId, bibNumber) {
       .collection('entries');
     
     const entrySnapshot = await entriesRef
-      .where('athlete.competition_number', '==', bibNumber)
+      // Match "0123" / "123" / 123 alike (older imports stored bibs inconsistently)
+      .where('athlete.competition_number', 'in', bibLookupCandidates(bibNumber))
       .limit(1)
       .get();
 
@@ -221,6 +225,7 @@ async function linkPhotosToAthletes(meetId, processedPhotos) {
       if (photoData.detections && Array.isArray(photoData.detections)) {
         for (const detection of photoData.detections) {
           try {
+            detection.bib_number = normalizeBib(detection.bib_number);
             const athlete = await findAthleteByBibInMeet(
               meetId, 
               detection.bib_number
@@ -289,7 +294,7 @@ async function linkPhotosToAthletes(meetId, processedPhotos) {
 const router = express.Router();
 
 // Add route to manually trigger linking for a meet
-router.post('/meet/:meetId/link-photos', async (req, res) => {
+router.post('/meet/:meetId/link-photos', requireAdmin, async (req, res) => {
   try {
     const { meetId } = req.params;
     

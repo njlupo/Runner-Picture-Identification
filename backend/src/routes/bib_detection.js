@@ -1,5 +1,6 @@
 // bib_detection.js
 import express from 'express';
+import { requireAdmin } from '../middleware/auth.js';
 import { spawn } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -194,7 +195,7 @@ async function processPythonOutput(dataString) {
 }
 
 // Main route handler
-router.post('/api/meet/:id/detect-bibs', async (req, res) => {
+router.post('/api/meet/:id/detect-bibs', requireAdmin, async (req, res) => {
   let tempFilePath = null;
   
   try {
